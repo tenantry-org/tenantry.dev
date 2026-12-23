@@ -85,6 +85,9 @@
       "ignoreGhsas": [
         "GHSA-vfj7-8cjw-p6xm"
       ]
+    },
+    "overrides": {
+      "cross-spawn": "^7.1.1"
     }
   }
 }
