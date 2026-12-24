@@ -9,7 +9,7 @@ name: audit
 # fast-glob and micromatch; nothing in the site's build output uses it, and braces has no release that fixes it.
 on:
   push:
-    branches: [master, staging]
+    branches: [master, staging, licensing]
   pull_request:
   schedule:
     - cron: '0 7 * * 1' # Mondays, 07:00 UTC

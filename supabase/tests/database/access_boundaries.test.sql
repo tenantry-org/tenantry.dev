@@ -1,7 +1,9 @@
 -- The database's access boundary for signed-in and anonymous users: two customers never see each other's
 -- rows, nobody but the service role writes, the service-only tables and functions are out of reach, and
 -- every table (including ones added later) has row level security with read-only policies.
--- Run with `supabase test db` against the local database, or `supabase test db --linked` against a hosted one.
+-- Run with `supabase test db` against the local database. This is also the one test the deploy job runs against the
+-- live project (--linked), so it must pass whatever rows that project holds: it only looks at its own, under ids no
+-- customer, price or release has, and rolls them back.
 begin;
 create extension if not exists pgtap with schema extensions;
 -- As postgres with pgTAP's schema on the path: `supabase test db --linked` connects to a hosted database as a
@@ -9,7 +11,7 @@ create extension if not exists pgtap with schema extensions;
 set local role postgres;
 set local search_path to public, extensions;
 
-select plan(50);
+select plan(54);
 
 -- Structure: holds for every table and function, not only the ones listed below.
 select is_empty(
@@ -32,6 +34,32 @@ select ok(
   not has_function_privilege('anon', 'private.confirmed_email()', 'execute'),
   'anonymous users cannot call confirmed_email');
 
+-- Privileges: the same in every environment, whatever default privileges Supabase gives new tables.
+select is_empty(
+  $$select c.relname || ' ' || p.privilege from pg_class c
+      cross join unnest(array['select', 'insert', 'update', 'delete']) as p(privilege)
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and not has_table_privilege('service_role', c.oid, p.privilege)$$,
+  'the service role reads and writes every table: a new table''s migration grants it');
+select is_empty(
+  $$select c.relname from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and (has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate, references, trigger')
+        or has_any_column_privilege('anon', c.oid, 'select, insert, update, references'))$$,
+  'an anonymous user has no privilege on any table');
+select is_empty(
+  $$select c.relname from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and (has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate, references, trigger')
+        or has_any_column_privilege('authenticated', c.oid, 'insert, update, references'))$$,
+  'a signed-in user can write no table');
+select set_eq(
+  $$select c.relname::text from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and has_any_column_privilege('authenticated', c.oid, 'select')$$,
+  $$select distinct tablename::text from pg_policies where schemaname = 'public'$$,
+  'and reads only the tables that have an owner policy');
+
 -- Two confirmed buyers, each with a full set of rows.
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'alice@example.com', now(), 'authenticated', 'authenticated'),
@@ -50,24 +78,24 @@ insert into public.payments (
   transaction_id, customer_id, subscription_id, origin, price_id, billing_interval, billing_frequency,
   period_starts_at, period_ends_at, subtotal, discount, total, currency_code, completed_at, last_event_at
 ) values
-  ('txn_alice', 'ctm_alice', 'sub_alice', 'web', 'pri_1', 'month', 1, '2027-01-01', '2027-02-01', 3900, 0, 3900, 'GBP',
+  ('txn_alice', 'ctm_alice', 'sub_alice', 'web', 'pri_boundary_test', 'month', 1, '2027-01-01', '2027-02-01', 3900, 0, 3900, 'GBP',
     now(), now()),
-  ('txn_bob', 'ctm_bob', 'sub_bob', 'web', 'pri_1', 'month', 1, '2027-01-01', '2027-02-01', 3900, 0, 3900, 'GBP',
+  ('txn_bob', 'ctm_bob', 'sub_bob', 'web', 'pri_boundary_test', 'month', 1, '2027-01-01', '2027-02-01', 3900, 0, 3900, 'GBP',
     now(), now());
 insert into public.payment_adjustments (adjustment_id, transaction_id, customer_id, action, type, status, last_event_at)
 values ('adj_alice', 'txn_alice', 'ctm_alice', 'refund', 'partial', 'approved', now());
-insert into public.offered_prices (price_id) values ('pri_1');
+insert into public.offered_prices (price_id) values ('pri_boundary_test');
 insert into public.vested_entitlements (customer_id, kind, started_at, vested_through, status, confirmed_at) values
   ('ctm_alice', 'paid_time', '2026-01-01', '2027-01-01', 'confirmed', now()),
   ('ctm_bob', 'paid_time', '2026-01-01', '2027-01-01', 'confirmed', now());
-insert into public.pro_releases (version, major, minor, patch, published_at) values ('1.0.0', 1, 0, 0, now());
+insert into public.pro_releases (version, major, minor, patch, published_at) values ('9999.0.0', 9999, 0, 0, now());
 insert into public.pro_packages (lower_id, version, package_id, storage_path, size, sha512, nuspec)
-values ('tenantry.pro', '1.0.0', 'Tenantry.Pro', 'tenantry.pro/1.0.0/tenantry.pro.1.0.0.nupkg', 1, 'x', '<package/>');
+values ('tenantry.pro', '9999.0.0', 'Tenantry.Pro', 'tenantry.pro/9999.0.0/tenantry.pro.9999.0.0.nupkg', 1, 'x', '<package/>');
 insert into public.feed_tokens (customer_id, name, token_hash, prefix) values
   ('ctm_alice', 'CI', encode(sha256('tpf_alice'), 'hex'), 'tpf_alic'),
   ('ctm_bob', 'CI', encode(sha256('tpf_bob'), 'hex'), 'tpf_bob_');
 insert into public.feed_downloads (token_id, lower_id, version, client_network)
-select id, 'tenantry.pro', '1.0.0', '192.0.2.0/24' from public.feed_tokens;
+select id, 'tenantry.pro', '9999.0.0', '192.0.2.0/24' from public.feed_tokens;
 insert into public.licence_failures (customer_id, attempts, last_error) values ('ctm_bob', 1, 'signing failed');
 insert into public.customer_jobs (id, kind, customer_id, occurred_at, event_type, payload) values
   ('evt_bob', 'paddle_event', 'ctm_bob', now(), 'customer.updated', '{"data": {"email": "bob@example.com"}}');
@@ -90,12 +118,12 @@ select is_empty($$select 1 from public.customers where customer_id = 'ctm_bob'$$
   'asking for Bob''s customer by id returns nothing');
 select is_empty($$select 1 from public.licences where customer_id = 'ctm_bob'$$,
   'asking for Bob''s licences by id returns nothing');
--- The service-only tables have row level security and no policy, so no row is visible to any user.
-select is_empty($$select 1 from public.customer_jobs$$, 'customer jobs show no rows, not even her own');
-select is_empty($$select 1 from public.licence_failures$$, 'licence failures show no rows');
-select is_empty($$select 1 from public.payment_adjustments$$, 'payment adjustments show no rows');
-select is_empty($$select 1 from public.pro_releases$$, 'releases show no rows');
-select is_empty($$select 1 from public.pro_packages$$, 'packages show no rows');
+-- The service-only tables are out of reach: no privilege, and no policy either (row level security).
+select throws_ok($$select 1 from public.customer_jobs$$, '42501', null, 'customer jobs cannot be read, not even her own');
+select throws_ok($$select 1 from public.licence_failures$$, '42501', null, 'nor licence failures');
+select throws_ok($$select 1 from public.payment_adjustments$$, '42501', null, 'nor payment adjustments');
+select throws_ok($$select 1 from public.pro_releases$$, '42501', null, 'nor releases');
+select throws_ok($$select 1 from public.pro_packages$$, '42501', null, 'nor packages');
 select throws_ok($$select 1 from public.feed_downloads$$, '42501', null,
   'download records cannot be read, not even her own');
 select results_eq($$select id is not null, name, prefix from public.feed_tokens$$, $$values (true, 'CI'::text, 'tpf_alic'::text)$$,
@@ -114,9 +142,7 @@ select throws_ok(
   $$delete from public.feed_downloads$$, '42501', null, 'nor delete download records');
 select throws_ok($$select * from public.feed_customer(encode(sha256('tpf_bob'), 'hex'))$$, '42501', null,
   'she cannot look up a feed token');
-select results_eq(
-  $$with changed as (update public.feed_tokens set revoked_at = null returning 1) select count(*)::int from changed$$,
-  $$values (0)$$, 'she cannot change a feed token');
+select throws_ok($$update public.feed_tokens set revoked_at = null$$, '42501', null, 'she cannot change a feed token');
 
 -- Alice cannot write, not even her own rows.
 select throws_ok(
@@ -127,33 +153,21 @@ select throws_ok(
   $$insert into public.payments (
       transaction_id, customer_id, subscription_id, origin, price_id, billing_interval, billing_frequency,
       period_starts_at, period_ends_at, subtotal, discount, total, currency_code, completed_at, last_event_at)
-    values ('txn_forged', 'ctm_alice', 'sub_alice', 'web', 'pri_1', 'year', 1, now(), now() + interval '1 year', 1, 0,
+    values ('txn_forged', 'ctm_alice', 'sub_alice', 'web', 'pri_boundary_test', 'year', 1, now(), now() + interval '1 year', 1, 0,
       1, 'GBP', now(), now())$$,
   '42501', null, 'she cannot record a payment');
-select is((select count(*)::int from public.offered_prices), 0, 'she cannot see the offered prices');
+select throws_ok($$select 1 from public.offered_prices$$, '42501', null, 'she cannot see the offered prices');
 select throws_ok(
   $$insert into public.offered_prices (price_id) values ('pri_mine')$$,
   '42501', null, 'she cannot add a price that would count towards vesting');
 select throws_ok(
   $$insert into public.licences (customer_id, jwt) values ('ctm_alice', 'forged')$$,
   '42501', null, 'she cannot add a licence');
-select results_eq(
-  $$with changed as (update public.active_subscriptions set access_status = 'active', months_paid = 12 returning 1)
-    select count(*)::int from changed$$,
-  $$values (0)$$, 'she cannot change her access');
-select results_eq(
-  $$with changed as (update public.vested_entitlements set vested_through = now() + interval '10 years' returning 1)
-    select count(*)::int from changed$$,
-  $$values (0)$$, 'she cannot extend her vested entitlement');
-select results_eq(
-  $$with changed as (update public.customers set email = 'bob@example.com' returning 1) select count(*)::int from changed$$,
-  $$values (0)$$, 'she cannot change her customer''s email to take over another account');
-select results_eq(
-  $$with changed as (update public.customers set is_test = true returning 1) select count(*)::int from changed$$,
-  $$values (0)$$, 'she cannot mark herself a test customer');
-select results_eq(
-  $$with removed as (delete from public.licences returning 1) select count(*)::int from removed$$,
-  $$values (0)$$, 'she cannot delete licences');
+select throws_ok($$update public.active_subscriptions set access_status = 'active', months_paid = 12$$, '42501', null, 'she cannot change her access');
+select throws_ok($$update public.vested_entitlements set vested_through = now() + interval '10 years'$$, '42501', null, 'she cannot extend her vested entitlement');
+select throws_ok($$update public.customers set email = 'bob@example.com'$$, '42501', null, 'she cannot change her customer''s email to take over another account');
+select throws_ok($$update public.customers set is_test = true$$, '42501', null, 'she cannot mark herself a test customer');
+select throws_ok($$delete from public.licences$$, '42501', null, 'she cannot delete licences');
 select throws_ok($$select public.set_customer_entitlement('ctm_alice', '{"access_status": "active"}', null, null)$$,
   '42501', null, 'she cannot call set_customer_entitlement');
 select throws_ok($$select public.vested_through('ctm_bob')$$, '42501', null,
@@ -174,12 +188,12 @@ set local role postgres;
 set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';
 
-select is((select count(*)::int from public.customers), 0, 'anonymous: no customers');
-select is((select count(*)::int from public.subscriptions), 0, 'anonymous: no subscriptions');
-select is((select count(*)::int from public.active_subscriptions), 0, 'anonymous: no access');
-select is((select count(*)::int from public.payments), 0, 'anonymous: no payments');
-select is((select count(*)::int from public.vested_entitlements), 0, 'anonymous: no vested entitlements');
-select is((select count(*)::int from public.licences), 0, 'anonymous: no licences');
+select throws_ok($$select 1 from public.customers$$, '42501', null, 'anonymous: no customers');
+select throws_ok($$select 1 from public.subscriptions$$, '42501', null, 'anonymous: no subscriptions');
+select throws_ok($$select 1 from public.active_subscriptions$$, '42501', null, 'anonymous: no access');
+select throws_ok($$select 1 from public.payments$$, '42501', null, 'anonymous: no payments');
+select throws_ok($$select 1 from public.vested_entitlements$$, '42501', null, 'anonymous: no vested entitlements');
+select throws_ok($$select 1 from public.licences$$, '42501', null, 'anonymous: no licences');
 
 -- Nothing the users tried changed anything.
 set local role postgres;
