@@ -146,7 +146,7 @@ select throws_ok($$select * from public.claim_customer_jobs(1, 60)$$, '42501', n
 select throws_ok(
   $$select public.enqueue_reconcile_jobs(array['ctm_x'], now())$$, '42501', null,
   'signed-in users cannot queue reconcile jobs');
-select is_empty($$select 1 from public.customer_jobs$$, 'signed-in users see no jobs');
+select throws_ok($$select 1 from public.customer_jobs$$, '42501', null, 'signed-in users cannot read jobs');
 set local role postgres;
 
 select * from finish();

@@ -61,8 +61,7 @@ helpers for both sides, and `src/test` the fakes the tests share.
 
 The database schema, with its RLS policies and functions, starts with
 `supabase/migrations/20261002120000_baseline.sql`; later changes are migrations after it. Their tests are in
-`supabase/tests/database/` (`supabase test db`, which also passes with `--linked` against a hosted database), those
-that need the local stack in `supabase/local-tests/` (`supabase test db supabase/local-tests`), and a migration that
+`supabase/tests/database/` (`supabase test db`, which needs an empty database), those that need the local stack in `supabase/local-tests/` (`supabase test db supabase/local-tests`), and a migration that
 moves data is tested against rows of the schema before it in `supabase/migration-tests/`, in a folder named after the
 migration (`pnpm test:migrations` runs every folder).
 
@@ -86,17 +85,21 @@ sandbox (sandbox.tenantry.dev, the project `tenantry-sandbox`). Vercel's Git int
 (`vercel.json`, `git.deploymentEnabled`); the `deploy` job of `.github/workflows/test.yml` does, once every other job
 has passed, in the order that keeps the code and the schema together: it builds the deployment with the Vercel CLI
 without making it live, applies the branch's pending migrations to the branch's project (`supabase db push`, in order,
-refusing one older than the newest applied) and runs the pgTAP tests against the migrated project, then makes the
-deployment live (`vercel promote` for production, the `sandbox.tenantry.dev` alias for the sandbox). The previous
+refusing one older than the newest applied) and checks that the migrated project still keeps customers apart
+(`scripts/test-live-boundaries.sh`: the one database test that is safe on a project in use), then makes the deployment
+live (`vercel promote` for production, the `sandbox.tenantry.dev` alias for the sandbox). The previous
 deployment runs on the new schema only for the moment of the switch, and the new one never runs on the old schema. A
 failed migration or test leaves the built deployment unpromoted and the previous one live; fix and push again. Runs on
-one branch queue rather than cancel each other, so two pushes migrate in order. Other branches still get Vercel's
+one branch queue rather than cancel each other, so two pushes migrate in order. A high advisory in a package the site
+runs stops a deployment; one in a development tool fails only the audit workflow. Other branches still get Vercel's
 preview deployments, without a migration.
 
-The job needs four repository secrets, and fails before building when one is missing: `VERCEL_TOKEN` (Vercel → Account
-→ Tokens, scoped to the team), `SUPABASE_ACCESS_TOKEN` (Supabase → Account → Access Tokens), and the two projects'
-database passwords, `SUPABASE_DB_PASSWORD_PRODUCTION` and `SUPABASE_DB_PASSWORD_SANDBOX` (each project → Settings →
-Database). The migrations have no down migrations: before merging one that drops or rewrites data into master, take a
+The job needs three secrets, and fails before building when one is missing: `VERCEL_TOKEN` (Vercel → Account → Tokens,
+scoped to the team), `SUPABASE_ACCESS_TOKEN` (Supabase → Account → Access Tokens), and the project's database password
+(the project → Settings → Database): `SUPABASE_DB_PASSWORD_PRODUCTION` or `SUPABASE_DB_PASSWORD_SANDBOX`. Keep them in
+the repository's environments `production`, limited to master, and `sandbox`, limited to staging (Settings →
+Environments), so a workflow on another branch cannot read them; repository secrets work too, but every branch's
+workflows can. The job runs the Vercel CLI that `tools/vercel/package-lock.json` pins; Dependabot updates it. The migrations have no down migrations: before merging one that drops or rewrites data into master, take a
 dump (`supabase db dump --linked`, as LAUNCH-SETUP.md §P step 1 says) and check the project's backups.
 
 TypeScript is installed twice, under aliases. `@typescript/native` is TypeScript 7 (`npm:typescript@^7`): its
@@ -265,7 +268,7 @@ written by the site, which serves the feed, with its own address (`src/lib/insta
 guide uses the same source key and variable (`TenantryPro`, `TENANTRY_FEED_TOKEN`), so the two agree whatever a
 release's guide says.
 
-If a release has not reached the site after an hour, check in this order: NuGet lists the Core version
+If a release has not reached the site, run `docs-versions` by hand first. If that does not help, check in this order: NuGet lists the Core version
 (`https://www.nuget.org/packages/Tenantry.Core`), or tenantry-pro-docs has the Pro tag (Pro's publish-docs job may need
 a re-run); the latest `docs-versions` run, whose summary names any release it left out; the test run on its commit on master,
 whose deploy job deploys it; then the Vercel deployment. `pnpm docs:update` does the same as the workflow locally, and

@@ -31,6 +31,23 @@ updates:
     labels:
       - 'dependencies'
 
+  # The Vercel CLI the deploy job runs, with every package under it.
+  - package-ecosystem: 'npm'
+    directory: '/tools/vercel'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '08:00'
+      timezone: 'UTC'
+    cooldown:
+      default-days: 7
+    groups:
+      vercel-cli:
+        patterns:
+          - '*'
+    labels:
+      - 'dependencies'
+
   # The workflows' actions, including those pinned to a commit SHA, which nothing else updates.
   - package-ecosystem: 'github-actions'
     directory: '/'

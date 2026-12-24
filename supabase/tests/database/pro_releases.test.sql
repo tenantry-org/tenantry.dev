@@ -111,7 +111,7 @@ select is_empty(
   'vested through December 2026: not 0.8.3, since 0.8.0 is not vested');
 
 set local role authenticated;
-select is_empty($$select 1 from public.pro_releases$$, 'signed-in users read no releases directly');
+select throws_ok($$select 1 from public.pro_releases$$, '42501', null, 'signed-in users read no releases directly');
 set local role postgres;
 
 select * from finish();

@@ -53,9 +53,16 @@ jobs:
             done
             return 1
           }
+          # Starts the run if the commit has none. A run that failed is not started again, as nothing would have changed:
+          # this job fails instead, every hour, until someone fixes the branch or re-runs it.
           check_branch() {
-            if [ "$(gh run list --workflow test.yml --branch "$1" --commit "$(git rev-parse HEAD)" --json databaseId --jq length)" = 0 ]; then
+            local runs
+            runs="$(gh run list --workflow test.yml --branch "$1" --commit "$(git rev-parse HEAD)" --json status,conclusion)"
+            if [ "$(jq length <<<"$runs")" = 0 ]; then
               run_test_on "$1" || return 1
+            elif [ "$(jq '[.[] | select(.status != "completed" or .conclusion == "success")] | length' <<<"$runs")" = 0 ]; then
+              echo "::error::The test workflow failed on $1 at $(git rev-parse --short HEAD), the docs commit, so the site is not updated. Fix $1, or re-run that run."
+              return 1
             fi
           }
           check_master() {

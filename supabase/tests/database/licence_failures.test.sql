@@ -43,7 +43,7 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "11111111-1111-1111-1111-111111111111", "email": "buyer@example.com", "role": "authenticated"}';
 
 select is((select count(*)::int from public.customers), 1, 'the signed-in customer reads their own customer row');
-select is((select count(*)::int from public.licence_failures), 0, 'but not their licence failures');
+select throws_ok($$select 1 from public.licence_failures$$, '42501', null, 'but not their licence failures');
 
 select * from finish();
 rollback;

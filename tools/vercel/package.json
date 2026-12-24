@@ -1,0 +1,8 @@
+{
+  "name": "tenantry-vercel-cli",
+  "description": "The Vercel CLI the deploy job runs (.github/workflows/test.yml), pinned with its dependencies by package-lock.json.",
+  "private": true,
+  "dependencies": {
+    "vercel": "65.9.0"
+  }
+}
