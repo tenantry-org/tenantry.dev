@@ -62,9 +62,18 @@ export async function reconcileCustomer(
     (subscription) => subscription.productId === deps.config.paddle.proProductId,
   );
   const subscriptionIds = subscriptions.map((subscription) => subscription.subscriptionId);
-  const subscriptionsRecovered = await recoverSubscriptions(customerId, subscriptions, deps);
-  const paymentsRecovered = await recoverPayments(customerId, subscriptionIds, deps);
-  const adjustmentsRecovered = await recoverAdjustments(customerId, subscriptionIds, deps);
+  const running = subscriptions.filter((subscription) => RUNNING_STATUSES.includes(subscription.status));
+  // Paddle is asked for all three at once, since asking is most of a reconcile's time; what it answers is recorded in
+  // order. Each read settles, so one that fails leaves the others' answers in use.
+  const none = subscriptionIds.length === 0;
+  const [current, transactions, adjustments] = await Promise.allSettled([
+    Promise.all(running.map((subscription) => deps.getSubscription(subscription.subscriptionId))),
+    none ? [] : deps.listCompletedTransactions(subscriptionIds, recoveryWindowStart()),
+    none ? [] : deps.listAdjustments(subscriptionIds),
+  ]);
+  const subscriptionsRecovered = await recoverSubscriptions(customerId, running, current, deps);
+  const paymentsRecovered = await recoverPayments(customerId, transactions, deps);
+  const adjustmentsRecovered = await recoverAdjustments(customerId, adjustments, deps);
   const { change, licence, entitlement } = await syncCustomer(customerId, deps);
   await actOnRecordedAdjustments(customerId, entitlement, deps);
 
@@ -87,24 +96,19 @@ export function resetRecoveryAlerts() {
 // its notification can move it. Paddle unreachable is handled as in recoverPayments.
 async function recoverSubscriptions(
   customerId: string,
-  subscriptions: SubscriptionState[],
+  running: SubscriptionState[],
+  current: PromiseSettledResult<PaddleSubscription[]>,
   deps: BillingDeps,
 ): Promise<number | null> {
-  const running = subscriptions.filter((subscription) => RUNNING_STATUSES.includes(subscription.status));
-  if (running.length === 0) return 0;
-
-  let current: PaddleSubscription[];
-  try {
-    current = await Promise.all(running.map((subscription) => deps.getSubscription(subscription.subscriptionId)));
-  } catch (error) {
-    console.error(`Reconcile: could not read Paddle subscriptions for customer ${customerId}:`, error);
-    await alertPaddleUnreachable(error, deps);
+  if (current.status === 'rejected') {
+    console.error(`Reconcile: could not read Paddle subscriptions for customer ${customerId}:`, current.reason);
+    await alertPaddleUnreachable(current.reason, deps);
     return null;
   }
 
   const changed: string[] = [];
   let pastDue = false;
-  for (const [i, subscription] of current.entries()) {
+  for (const [i, subscription] of current.value.entries()) {
     const recordedStatus = running[i].status;
     if (subscription.customerId !== customerId) {
       await deps.alertOperator(
@@ -145,25 +149,19 @@ async function recoverSubscriptions(
 // RECOVERY_ALERT_INTERVAL_MS per process) and returns null, so it never stops the reconcile; the next run tries again.
 async function recoverPayments(
   customerId: string,
-  subscriptionIds: string[],
+  listed: PromiseSettledResult<PaddleTransaction[]>,
   deps: BillingDeps,
 ): Promise<number | null> {
-  const { store } = deps;
-  if (subscriptionIds.length === 0) return 0;
-
-  const since = recoveryWindowStart();
-  let listed: PaddleTransaction[];
-  try {
-    listed = await deps.listCompletedTransactions(subscriptionIds, since);
-  } catch (error) {
-    console.error(`Reconcile: could not list Paddle transactions for customer ${customerId}:`, error);
-    await alertPaddleUnreachable(error, deps);
+  if (listed.status === 'rejected') {
+    console.error(`Reconcile: could not list Paddle transactions for customer ${customerId}:`, listed.reason);
+    await alertPaddleUnreachable(listed.reason, deps);
     return null;
   }
+  if (listed.value.length === 0) return 0;
 
-  const known = new Set((await store.listPayments(customerId)).map((payment) => payment.transactionId));
+  const known = new Set((await deps.store.listPayments(customerId)).map((payment) => payment.transactionId));
   const recovered: string[] = [];
-  for (const transaction of listed) {
+  for (const transaction of listed.value) {
     // Only a completed transaction is a payment, whatever the listing returned; and each is recorded once.
     if (transaction.status !== 'completed' || transaction.customerId !== customerId) continue;
     if (known.has(transaction.id)) continue;
@@ -189,25 +187,21 @@ async function recoverPayments(
 // in line. Paddle unreachable is handled as for payments.
 async function recoverAdjustments(
   customerId: string,
-  subscriptionIds: string[],
+  listed: PromiseSettledResult<PaddleAdjustment[]>,
   deps: BillingDeps,
 ): Promise<number | null> {
-  if (subscriptionIds.length === 0) return 0;
-
-  let listed: PaddleAdjustment[];
-  try {
-    listed = await deps.listAdjustments(subscriptionIds);
-  } catch (error) {
-    console.error(`Reconcile: could not list Paddle adjustments for customer ${customerId}:`, error);
-    await alertPaddleUnreachable(error, deps);
+  if (listed.status === 'rejected') {
+    console.error(`Reconcile: could not list Paddle adjustments for customer ${customerId}:`, listed.reason);
+    await alertPaddleUnreachable(listed.reason, deps);
     return null;
   }
+  if (listed.value.length === 0) return 0;
 
   const since = recoveryWindowStart().getTime();
   const recorded = new Map((await deps.store.listPaymentAdjustments(customerId)).map((a) => [a.adjustmentId, a]));
   const seen = new Set<string>();
   const recovered: string[] = [];
-  for (const adjustment of listed) {
+  for (const adjustment of listed.value) {
     if (adjustment.customerId !== customerId || seen.has(adjustment.id)) continue;
     seen.add(adjustment.id);
     if (new Date(adjustment.createdAt).getTime() < since) continue;

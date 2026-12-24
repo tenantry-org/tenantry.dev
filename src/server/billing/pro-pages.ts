@@ -207,6 +207,23 @@ export async function getBillingView(paddle?: ServerConfig['paddle']): Promise<B
   };
 }
 
+/**
+ * Whether the signed-in customer already has a Pro subscription, for the checkout: `renewing`, which a second would
+ * duplicate, or `ending`, when each one they have is set to cancel. Null without one.
+ */
+export async function getCurrentSubscription(paddle?: ServerConfig['paddle']): Promise<'renewing' | 'ending' | null> {
+  const customerId = await getCustomerId();
+  if (!customerId) return null;
+
+  const { proProductId } = paddle ?? serverConfig().paddle;
+  const running = (await readSubscriptions(customerId)).filter(
+    (row) => row.product_id === proProductId && ['active', 'trialing', 'past_due'].includes(row.status),
+  );
+  if (running.length === 0) return null;
+
+  return running.every((row) => row.scheduled_change_action === 'cancel') ? 'ending' : 'renewing';
+}
+
 // The login's email is the request's cached user (current-user.ts), which getCustomerId has already read.
 async function noSubscription(customer: boolean): Promise<NoSubscriptionView> {
   const user = await getCurrentUser();

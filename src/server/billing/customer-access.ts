@@ -109,6 +109,7 @@ export async function syncCustomer(
       `Customer access: automated provisioning is off (PROVISIONING_MODE) for customer ${customerId}; ` +
         'recording access but withholding the licence.',
     );
+    if (!wasEntitled) await alertLicenceDue(customerId, deps);
   }
 
   if (wasEntitled) return { change: 'unchanged', licence, entitlement };
@@ -232,6 +233,19 @@ async function ensureLicence(customerId: string, deps: BillingDeps): Promise<Lic
 
   await forgetLicenceFailures(customerId, deps);
   return outcome;
+}
+
+// In manual mode nothing else says that a buyer is waiting for a key. A customer who returns keeps theirs. If the
+// licence cannot be read, it alerts rather than risk staying silent.
+async function alertLicenceDue(customerId: string, deps: BillingDeps) {
+  if (await deps.store.hasLicence(customerId).catch(() => false)) return;
+
+  await deps.alertOperator(
+    `Issue a licence key for customer ${customerId}`,
+    `Access started for Paddle customer ${customerId}, who has no licence key, and PROVISIONING_MODE is manual, so the ` +
+      'site issues none. They can restore the packages, but their application will not start without the key. Issue it ' +
+      'by hand, or set PROVISIONING_MODE to auto: the next reconcile then issues every missing key.',
+  );
 }
 
 async function licenceFailed(customerId: string, error: unknown, deps: BillingDeps) {

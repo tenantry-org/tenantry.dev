@@ -68,6 +68,27 @@ describe('reconcileCustomer', () => {
     expect(deps.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('asks Paddle for everything at once, and uses what answers when one read fails', async () => {
+    await startAccess();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let answer: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    const { getSubscription } = deps;
+    deps.getSubscription = vi.fn(async (id: string) => waiting.then(() => getSubscription(id)));
+    deps.listCompletedTransactions.mockRejectedValue(new Error('Paddle timed out'));
+
+    const reconciled = reconcileCustomer('ctm_1', deps);
+    await vi.waitFor(() => expect(deps.listAdjustments).toHaveBeenCalledOnce());
+    answer();
+
+    await expect(reconciled).resolves.toMatchObject({
+      access: 'unchanged',
+      subscriptionsRecovered: 0,
+      paymentsRecovered: null,
+      adjustmentsRecovered: 0,
+    });
+  });
+
   describe('subscription notifications that were lost', () => {
     // sub_1 as Paddle's API returns it: the same entity a subscription notification carries.
     const inPaddle = (status: 'active' | 'past_due' | 'canceled', updatedAt: string) =>

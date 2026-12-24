@@ -151,6 +151,15 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
             </div>
           </div>
         ))}
+        {shown.some((subscription) => !subscription.endsAt && ['active', 'trialing'].includes(subscription.status)) && (
+          <p className={'text-sm text-muted-foreground'}>
+            To change between monthly and annual billing, email{' '}
+            <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
+              support@tenantry.dev
+            </a>
+            : do not buy a second subscription.
+          </p>
+        )}
 
         <div className={'flex flex-col gap-2 border-t border-border pt-4'}>
           <p className={'text-sm text-muted-foreground'}>

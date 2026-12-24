@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Job } from '@/server/db/customer-jobs';
-import { drainJobs, LOCK_SECONDS } from './worker';
+import { type Job, MAX_ATTEMPTS } from '@/server/db/customer-jobs';
+import { drainJobs, EARLY_ALERT_ATTEMPT, LOCK_SECONDS } from './worker';
 import { customerEvent, subscriptionEvent } from '@/test/paddle-events';
 
 const queue = vi.hoisted(() => ({
@@ -80,6 +80,41 @@ describe('drainJobs', () => {
       expect.stringContaining('(Paddle event subscription.created, customer ctm_1)'),
     );
     expect(alertOperator.mock.calls[0][1]).toContain('GitHub unavailable');
+  });
+
+  it('alerts once, on the third attempt, while a Paddle event keeps failing: the buyer may have paid for nothing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failOn = async (attempts: number) => {
+      queue.claimJobs
+        .mockResolvedValueOnce([{ ...paddleEvent('evt_1', 'subscription.created', 'ctm_1'), attempts }])
+        .mockResolvedValueOnce([]);
+      handlers.applyPaddleEvent.mockRejectedValueOnce(new Error('permission denied'));
+      await drainJobs(handlers);
+    };
+
+    await failOn(1);
+    await failOn(2);
+    expect(alertOperator).not.toHaveBeenCalled();
+    await failOn(EARLY_ALERT_ATTEMPT);
+    await failOn(EARLY_ALERT_ATTEMPT + 1);
+
+    expect(alertOperator).toHaveBeenCalledOnce();
+    expect(alertOperator).toHaveBeenCalledWith(
+      'Job ntf_evt_1 keeps failing',
+      expect.stringMatching(/subscription\.created, customer ctm_1[\s\S]*permission denied/),
+    );
+  });
+
+  it('gives up on a job whose every attempt was cut off, without running it again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    queue.retryJob.mockResolvedValueOnce('failed');
+    queue.claimJobs
+      .mockResolvedValueOnce([{ ...paddleEvent('evt_1', 'subscription.created', 'ctm_1'), attempts: MAX_ATTEMPTS + 1 }])
+      .mockResolvedValueOnce([]);
+
+    await expect(drainJobs(handlers)).resolves.toEqual({ processed: 0, retrying: 0, failed: 1 });
+    expect(handlers.applyPaddleEvent).not.toHaveBeenCalled();
+    expect(alertOperator).toHaveBeenCalledWith('Job ntf_evt_1 failed for good', expect.stringContaining('stopped'));
   });
 
   it("makes a customer's waiting jobs due once the customer is recorded", async () => {

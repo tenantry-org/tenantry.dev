@@ -170,6 +170,11 @@ describe('validateServerConfig', () => {
     const provisioning = (mode: string | undefined) =>
       validateServerConfig(environment('sandbox', { PROVISIONING_MODE: mode }), productionKey.spki).provisioning;
 
+    const onSale = { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true' };
+    const unset = expect.stringContaining('PROVISIONING_MODE is not set while checkout is on');
+    expect(problems(environment('production', onSale))).toContainEqual(unset);
+    expect(problems(environment('production', { ...onSale, PROVISIONING_MODE: 'manual' }))).not.toContainEqual(unset);
+    expect(problems(environment('sandbox', onSale))).toEqual([]);
     expect(provisioning(undefined)).toBe('manual');
     expect(provisioning(' Manual ')).toBe('manual');
     expect(provisioning(' Auto ')).toBe('auto');
@@ -256,7 +261,7 @@ describe('validateServerConfig', () => {
   it('refuses to enable checkout in production while the legal entity has placeholders', () => {
     const placeholder = { name: '[COMPANY LEGAL NAME]', address: 'London', registration: 'England' };
     const complete = { name: 'Example Software Ltd', address: 'London', registration: 'England' };
-    const checkout = environment('production', { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true' });
+    const checkout = environment('production', { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true', PROVISIONING_MODE: 'auto' });
 
     expect(() => validateServerConfig(checkout, productionKey.spki, placeholder)).toThrow(/legal entity/);
     expect(validateServerConfig(checkout, productionKey.spki, complete).checkoutEnabled).toBe(true);

@@ -5,6 +5,7 @@ import type { FakeCall } from '@/test/fake-supabase';
 import type { Tables } from '@/lib/supabase/database.types';
 import {
   claimJobs,
+  countPendingJobsBefore,
   deleteDoneJobsBefore,
   enqueuePaddleEvent,
   enqueueReconcileJobs,
@@ -278,5 +279,18 @@ describe('retryJob', () => {
     expect(state.calls).toContainEqual(
       expect.objectContaining({ method: 'update', args: [expect.objectContaining({ status: 'failed' })] }),
     );
+  });
+});
+
+describe('countPendingJobsBefore', () => {
+  it('counts the jobs of a kind stored before the cutoff that are still waiting', async () => {
+    await countPendingJobsBefore('paddle_event', new Date('2026-09-28T10:00:00Z'));
+
+    const filters = state.calls.filter(({ method }) => ['eq', 'lt'].includes(method)).map(({ args }) => args);
+    expect(filters).toEqual([
+      ['kind', 'paddle_event'],
+      ['status', 'pending'],
+      ['created_at', '2026-09-28T10:00:00.000Z'],
+    ]);
   });
 });

@@ -1,6 +1,13 @@
 import 'server-only';
 import { EventEntity, Webhooks } from '@paddle/paddle-node-sdk';
-import { claimJobs, completeJob, type Job, releaseWaitingJobs, retryJob } from '@/server/db/customer-jobs';
+import {
+  claimJobs,
+  completeJob,
+  type Job,
+  MAX_ATTEMPTS,
+  releaseWaitingJobs,
+  retryJob,
+} from '@/server/db/customer-jobs';
 import { alertOperator } from '@/server/integrations/email/alerts';
 import { errorMessage } from '@/lib/errors';
 
@@ -9,6 +16,13 @@ import { errorMessage } from '@/lib/errors';
  * at its `maxDuration`, which is shorter (claim-deadlines.test.ts).
  */
 export const LOCK_SECONDS = 120;
+
+/**
+ * The attempt on which a Paddle event that still fails is alerted on. The first two failures can pass on their own, such
+ * as a subscription event that arrives before its customer's; a third is likely to need someone, and until then the
+ * buyer may have paid and have no access.
+ */
+export const EARLY_ALERT_ATTEMPT = 3;
 
 export interface DrainResult {
   processed: number;
@@ -27,8 +41,8 @@ export interface JobHandlers {
 
 /**
  * Runs due customer jobs (db/customer-jobs.ts) until none are left or the `deadline` (a time in milliseconds, by
- * default 30 seconds from the start of the drain) has passed. Runs after each webhook response and from the reconcile
- * cron, so a failed job is retried even if no further notification arrives. Several drains can run at once: the claim
+ * default 30 seconds from the start of the drain) has passed. Runs after each webhook response, from /api/jobs and from
+ * the reconcile cron, so a failed job is retried even if no further notification arrives. Several drains can run at once: the claim
  * hands each customer's jobs to one of them, in order. It claims one job at a time, so it starts no job after the
  * deadline, and every job it claims it runs.
  */
@@ -53,6 +67,10 @@ export async function drainJobs(
 // alerts the operator.
 async function handleJob(job: Job, handlers: JobHandlers): Promise<keyof DrainResult> {
   try {
+    // A claim counts as an attempt before the job runs, and one that the function's time limit cuts off never gets to
+    // record its failure, so such a job would otherwise be claimed for ever.
+    if (job.attempts > MAX_ATTEMPTS) throw new Error('every attempt was stopped before it could finish or fail');
+
     await runJob(job, handlers);
     await completeJob(job.id);
 
@@ -67,6 +85,16 @@ async function handleJob(job: Job, handlers: JobHandlers): Promise<keyof DrainRe
     const log = outcome === 'failed' ? console.error : console.warn;
     const fate = outcome === 'failed' ? 'failed for good' : 'will be retried';
     log(`Job ${job.id} (${describe(job)}) ${fate}:`, error);
+
+    if (outcome === 'retrying' && job.kind === 'paddle_event' && job.attempts === EARLY_ALERT_ATTEMPT) {
+      await alertOperator(
+        `Job ${job.id} keeps failing`,
+        `Job ${job.id} (${describe(job)}, customer ${job.customerId ?? 'none'}) has failed ${job.attempts} times and is ` +
+          `still being retried, at least hourly while something runs the jobs: ${errorMessage(error)}. Until it ` +
+          'succeeds the customer may have paid and have no access, or keep access that has ended, and their later ' +
+          'events wait behind it. No further alert is sent unless it fails for good.',
+      );
+    }
 
     if (outcome === 'failed') {
       await alertOperator(

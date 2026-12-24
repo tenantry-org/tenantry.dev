@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VESTED_RELEASES } from '@/constants/vesting';
 import { testServerConfig } from '@/test/server-config';
-import { alertOperator } from './alerts';
+import { alertOperator, takeUndeliveredAlerts } from './alerts';
 import { resendRequest, sendEmail } from './send';
 import {
   accessRevokedEmail,
@@ -181,6 +181,20 @@ describe('alertOperator', () => {
         html: '<p>Adding &#60;octocat&#62; &#38; co failed</p>',
       }),
     ]);
+  });
+
+  it('counts the alerts it could not email, until they are taken', async () => {
+    stubResend();
+    const config = testServerConfig({ alertEmail: 'ops@example.com' });
+
+    await alertOperator('Sent', 'detail', config);
+    expect(takeUndeliveredAlerts()).toBe(0);
+    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
+    await alertOperator('Not sent', 'detail', config);
+    await alertOperator('No provider', 'detail', testServerConfig({ alertEmail: 'ops@example.com', email: null }));
+
+    expect(takeUndeliveredAlerts()).toBe(1);
+    expect(takeUndeliveredAlerts()).toBe(0);
   });
 
   it('only logs the alert when ALERT_EMAIL is not set', async () => {

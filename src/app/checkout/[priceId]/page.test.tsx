@@ -9,7 +9,9 @@ const redirect = vi.hoisted(() =>
     throw new Error(`Redirect to ${url}`);
   }),
 );
+const getCurrentSubscription = vi.hoisted(() => vi.fn());
 vi.mock('@/server/db/current-user', () => ({ getCurrentUser }));
+vi.mock('@/server/billing/pro-pages', () => ({ getCurrentSubscription }));
 vi.mock('next/navigation', () => ({ redirect, notFound: vi.fn() }));
 vi.mock('@/lib/public-config', () => ({
   publicConfig: () => ({ checkoutEnabled: true, paddle: { prices: { month: 'pri_month', year: 'pri_year' } } }),
@@ -28,6 +30,36 @@ async function render(): Promise<string> {
 describe('CheckoutPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getCurrentSubscription.mockResolvedValue(null);
+  });
+
+  it('does not open a checkout for a current subscriber, who would pay twice', async () => {
+    getCurrentUser.mockResolvedValue({ email: 'buyer@example.com' });
+    getCurrentSubscription.mockResolvedValue('renewing');
+
+    const html = await render();
+
+    expect(html).not.toContain('Checkout for');
+    expect(html).toContain('You already have Tenantry Pro');
+    expect(html).toContain('href="/dashboard/pro/billing"');
+  });
+
+  it('opens it with a notice when their subscription is set to end', async () => {
+    getCurrentUser.mockResolvedValue({ email: 'buyer@example.com' });
+    getCurrentSubscription.mockResolvedValue('ending');
+
+    const html = await render();
+
+    expect(html).toContain('Checkout for buyer@example.com');
+    expect(html).toContain('Your current subscription is set to end');
+  });
+
+  it('opens it when their subscription cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    getCurrentUser.mockResolvedValue({ email: 'buyer@example.com' });
+    getCurrentSubscription.mockRejectedValue(new Error('timeout'));
+
+    await expect(render()).resolves.toContain('Checkout for buyer@example.com');
   });
 
   it('opens the checkout with a signed-in buyer’s email', async () => {
