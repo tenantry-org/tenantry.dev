@@ -22,5 +22,12 @@ export function searchTitle(slugs: string[]): string | null {
   return SEARCH_TITLES[slugs.join('/')] ?? null;
 }
 
+/** What a docs page's title ends with: the product it documents, as both have pages such as "Getting started". */
+export function titleSuffix(slugs: string[]): string {
+  if (slugs[0] === 'core') return 'Tenantry Core';
+  if (slugs[0] === 'pro') return 'Tenantry Pro';
+  return 'Tenantry docs';
+}
+
 /** The pages with a title for search results. */
 export const pagesWithSearchTitle = Object.keys(SEARCH_TITLES);
