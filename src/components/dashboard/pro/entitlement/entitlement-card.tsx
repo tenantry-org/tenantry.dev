@@ -93,7 +93,11 @@ function AccessNow({ entitlement }: Readonly<{ entitlement: EntitlementView }>) 
         <span className={'font-medium text-foreground'}>{formatDate(runsTo)}</span>, which brings your paid time to 12
         paid months. By that date, the releases published up to it become vested, unless money for that time is
         returned. Until they do, the package feed serves you nothing, and the releases you downloaded are not licensed
-        for use.
+        for use, except to{' '}
+        <Link className={link} href={'/legal/eula#wind-down'}>
+          wind down
+        </Link>{' '}
+        an application already in production.
       </p>
     );
   }
@@ -101,8 +105,12 @@ function AccessNow({ entitlement }: Readonly<{ entitlement: EntitlementView }>) 
   return (
     <p className={'rounded-md bg-warning-surface px-3 py-2 text-warning'}>
       Your subscription has ended and no releases are vested, so the package feed serves you nothing and your feed
-      tokens restore nothing. The releases you downloaded are no longer licensed to you. The paid time you have kept
-      still counts towards 12 paid months if you subscribe again.{' '}
+      tokens restore nothing. The releases you downloaded are no longer licensed to you, except to{' '}
+      <Link className={link} href={'/legal/eula#wind-down'}>
+        wind down
+      </Link>{' '}
+      an application already in production. The paid time you have kept still counts towards 12 paid months if you
+      subscribe again.{' '}
       <Link className={link} href={'/#pricing'}>
         Subscribe again
       </Link>{' '}

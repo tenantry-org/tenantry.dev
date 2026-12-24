@@ -27,6 +27,22 @@ describe('PriceCards', () => {
     expect(render(true)).not.toContain('not on sale yet');
   });
 
+  it.each(BILLING_INTERVALS)('says what a $label subscriber keeps, beside the price', (option) => {
+    config.checkoutEnabled = true;
+    const html = renderToStaticMarkup(
+      <PriceCards
+        option={option}
+        prices={{ status: 'idle' }}
+        onLocalise={() => undefined}
+        basePrice={'£15'}
+        proLink={true}
+      />,
+    );
+
+    expect(html).toContain(option.keeps);
+    expect(html).toContain('href="/pro#subscription-ends"');
+  });
+
   it('gives an address to write to before that, not a button that does nothing', () => {
     const html = render(false);
 

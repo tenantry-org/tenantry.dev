@@ -9,18 +9,24 @@ export const metadata = {
 
 export default function RefundsPage() {
   return (
-    <LegalPage title="Refund Policy" lastUpdated="2026-10-06">
+    <LegalPage title="Refund Policy" lastUpdated="2026-12-24">
       <p>
         Tenantry Pro is sold through our merchant of record, Paddle.com. Refunds are handled in accordance with this
         policy and Paddle&apos;s buyer terms.
       </p>
 
-      <h2>1. 14-day refund window</h2>
+      <h2>1. 30-day refund on your first purchase</h2>
       <p>
-        If you are not satisfied with Tenantry Pro, you may request a full refund within 14 days of your initial
-        purchase. After 14 days, subscription payments are generally non-refundable. A refund affects vesting as section
-        4 sets out.
+        Your first 30 days are for trying Tenantry Pro. If it is not for you, ask for a full refund within 30 days of
+        your first purchase. We return everything you paid in those 30 days, a renewal included, and the subscription
+        and your licence end at once: stop using Tenantry Pro and remove it from your applications.
       </p>
+      <p>
+        This is offered once to each customer, for their first Tenantry Pro subscription. A customer is you and your
+        group companies (EULA, section 1) together, whatever account or email address you subscribe with. We may refuse
+        it to a customer who has had it before.
+      </p>
+      <p>After those 30 days, and for any later subscription, payments are generally non-refundable.</p>
 
       <h2>2. Renewals</h2>
       <p>
@@ -45,6 +51,13 @@ export default function RefundsPage() {
         cancels the subscription at once, and it stays cancelled if the chargeback is reversed; the paid time you have
         kept still counts if you subscribe again. A partial refund, a credit or a full refund of an earlier billing
         period does not cancel it.
+      </p>
+
+      <h2>5. If you are a consumer</h2>
+      <p>
+        If you buy for purposes outside your trade, business or profession, the law may give you rights this policy does
+        not mention, such as a right to cancel within 14 days of buying or of some renewals. This policy adds to those
+        rights and takes none of them away. Ask as section 3 says, and we apply whichever is better for you.
       </p>
     </LegalPage>
   );
