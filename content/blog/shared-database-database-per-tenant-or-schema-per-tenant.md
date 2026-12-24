@@ -178,7 +178,8 @@ builder.Services.AddTenantry<string>(tenant => tenant
 `TenantIsolation` also has `Schema`, for a tenant with its own schema in the shared database, with
 `UseSchemaPerTenant`. The delegate has to give a tenant the same answer every time, so it reads something fixed when
 the tenant is created, such as `DedicatedDatabase` here, not something that changes, such as its plan. Moving a tenant
-to another layout means moving its data, which Tenantry does not do.
+to another layout means moving its data, which Tenantry does not do for you: the
+[moving a tenant](/docs/pro/moving-a-tenant) guide has the steps and the SQL.
 
 In the shared database, the `Shared` tenants all read and write the rows of any entity that is not tenant-owned. So
 every entity of a context those tenants use has to implement `ITenantEntity<TKey>`, or be marked as shared by every
