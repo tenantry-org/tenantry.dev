@@ -6,7 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
 import { JsonLd } from '@/components/shared/json-ld';
 import { docsBreadcrumbs } from '@/lib/structured-data';
-import { searchTitle } from '@/lib/search-title';
+import { searchTitle, titleSuffix } from '@/lib/search-title';
 import {
   docsVersionOf,
   latestDocsVersion,
@@ -86,9 +86,10 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const page = pageAt(params.slug);
 
   const version = docsVersionOf(page.slugs);
+  const slugs = slugsWithinVersion(page.slugs);
 
   return {
-    title: `${searchTitle(slugsWithinVersion(page.slugs)) ?? page.data.title}${version.latest ? '' : ` (v${version.version})`} | Tenantry docs`,
+    title: `${searchTitle(slugs) ?? page.data.title}${version.latest ? '' : ` (v${version.version})`} | ${titleSuffix(slugs)}`,
     description: page.data.description,
     // Search engines should send readers to the latest docs, not an older version's copy of the page. The page's
     // Markdown is its alternate for AI agents.
