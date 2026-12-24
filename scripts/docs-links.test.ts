@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { brokenDocsLinks, headingIds, linkApiTypes, relativeLinks, rewriteLinks } from './docs-links.mjs';
+import {
+  brokenDocsLinks,
+  headingIds,
+  linkApiTypes,
+  relativeLinks,
+  retargetLinksToOtherGroup,
+  rewriteLinks,
+} from './docs-links.mjs';
 
 const core = { repository: 'https://github.com/tenantry-org/tenantry-core', ref: 'abc123' };
 const pro = { repository: 'https://github.com/tenantry-org/tenantry-pro-docs', ref: 'v0.1.0' };
@@ -164,6 +171,25 @@ describe('headingIds', () => {
       'custom-id',
       'when-the-key-is-checked-1',
     ]);
+  });
+});
+
+describe('retargetLinksToOtherGroup', () => {
+  const ids = new Map([
+    ['/docs/core', new Set<string>()],
+    ['/docs/core/stores', new Set(['caching'])],
+    ['/docs/pro', new Set<string>()],
+  ]);
+
+  it("points a link the other product's docs do not have at the nearest page they do have", () => {
+    expect(
+      retargetLinksToOtherGroup(
+        '[a](/docs/core/stores#caching) [b](/docs/core/stores#new) [c](/docs/core/new#x) [d](/docs/core) [e](/docs/pro/gone)',
+        'pro',
+        ids,
+        '/docs',
+      ),
+    ).toBe('[a](/docs/core/stores#caching) [b](/docs/core/stores) [c](/docs/core) [d](/docs/core) [e](/docs/pro/gone)');
   });
 });
 

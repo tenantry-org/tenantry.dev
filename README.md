@@ -217,7 +217,7 @@ refund, a chargeback, an operator grant) and undoes them.
 (`scripts/sync-docs.mjs`) runs before `dev`/`build`: it reads each docs version's markdown from git and transforms
 it (injects frontmatter, rewrites links). The pages stay `.md`, compiled as plain Markdown, so nothing in a release's
 docs runs as code when the site builds. The numbered list of guides in each repository's `docs/README.md` orders the
-sidebar and gives each guide its description, which is its meta description and its line in `llms.txt`; a page that
+sidebar, under the list's `###` headings, and gives each guide its description, which is its meta description and its line in `llms.txt`; a page that
 list leaves out comes after the listed ones, described by its first sentence.
 
 The versions are listed in [`docs-versions.json`](docs-versions.json), newest first: each minor version (`0.4`,
@@ -239,8 +239,9 @@ workflow publishes the packages; Pro's also publishes its docs to tenantry-pro-d
 (`scripts/docs-versions-update.mjs`). A Core tag counts once NuGet lists its version (Tenantry.Core's registration),
 since Core is tagged before its release runs; pre-release tags never count. To take a Core release back, unlist it on
 NuGet and the next run drops it; a Pro release is dropped by deleting its tag from tenantry-pro-docs. A minor is listed
-once both Core and Pro have a release in it, with the newest patch of each, so a new minor released by Core first
-stays off the site until Pro's release, and the previous minor is shown meanwhile. Only the newest minor is shown until
+once Core has a release in it, with the newest patch of each product. Until Pro has released in it too, its Pro pages
+are those of Pro's release before, under a notice that says so, and a link between the two products' docs that has no
+target goes to the nearest page. Only the newest minor is shown until
 a release has been sold. When checkout opens, `FIRST_SOLD_RELEASE` in `scripts/docs-versions.mjs` is set to Core's and
 Pro's newest published releases (their patches can differ, such as `{ core: 'v0.8.1', pro: 'v0.8.0' }`); from then on
 every minor from that one is shown, and each product's changelog starts at its own release sold.

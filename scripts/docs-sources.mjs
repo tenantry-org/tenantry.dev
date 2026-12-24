@@ -79,6 +79,11 @@ export function fileAt(dir, tag, path) {
   return git('-C', dir, 'show', `${tag}:${path}`);
 }
 
+/** The day a tag's commit was made, YYYY-MM-DD: when its docs last changed. */
+export function tagDate(dir, tag) {
+  return git('-C', dir, 'log', '-1', '--format=%cs', `refs/tags/${tag}`);
+}
+
 /** The folders in a tag's folder (`samples`, or '' for the root), or an empty list when it has none. */
 export function foldersAt(dir, tag, path) {
   const args = path ? ['--', `${path}/`] : [];

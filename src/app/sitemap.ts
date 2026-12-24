@@ -8,12 +8,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages = ['/', '/pro', '/compare', '/blog', '/legal/terms', '/legal/privacy', '/legal/refunds', '/legal/eula'];
   const docs = source
     .getPages()
-    .map((page) => page.url)
-    .filter((url) => !/^\/docs\/v\d/.test(url));
+    .filter((page) => !/^\/docs\/v\d/.test(page.url))
+    .map((page) => ({ url: absoluteUrl(page.url), lastModified: page.data.lastModified }));
 
   return [
     ...pages.map((path) => ({ url: absoluteUrl(path) })),
     ...publishedPosts().map((post) => ({ url: absoluteUrl(post.url), lastModified: post.updated ?? post.date })),
-    ...docs.map((url) => ({ url: absoluteUrl(url) })),
+    ...docs,
   ];
 }

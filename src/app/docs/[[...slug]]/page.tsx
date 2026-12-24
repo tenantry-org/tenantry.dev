@@ -4,7 +4,13 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
-import { docsVersionOf, latestDocsVersion, slugsOutsidePublishedVersions } from '@/lib/docs-versions';
+import {
+  docsVersionOf,
+  latestDocsVersion,
+  proDocsBehind,
+  slugsOutsidePublishedVersions,
+  slugsWithinVersion,
+} from '@/lib/docs-versions';
 import { markdownUrl } from '@/lib/docs-markdown';
 import { latestUrl } from '@/lib/docs-pages';
 
@@ -25,6 +31,7 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
 
   const MDX = page.data.body;
   const version = docsVersionOf(page.slugs);
+  const olderPro = slugsWithinVersion(page.slugs)[0] === 'pro' ? proDocsBehind(version) : null;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
@@ -32,6 +39,12 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
         <Callout type={'warn'} title={`These are the docs for version ${version.version}`}>
           The latest release is {latestDocsVersion.version}.{' '}
           <Link href={latestUrl(page.slugs)}>Read this page in the latest docs</Link>.
+        </Callout>
+      )}
+      {olderPro && (
+        <Callout title={`These are the docs for Tenantry Pro ${olderPro}`}>
+          Tenantry Pro {version.version} is not released yet. Until it is, use Tenantry Core {olderPro} with Tenantry
+          Pro.
         </Callout>
       )}
       <DocsTitle>{page.data.title}</DocsTitle>

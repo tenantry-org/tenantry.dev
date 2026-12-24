@@ -8,9 +8,10 @@
  * needs the docs of the release they can restore. Patches keep the API, so only the newest patch's docs are needed.
  * Core and Pro release patches separately, so a minor's Core and Pro tags can differ.
  *
- * The list is derived from the release tags (resolveVersions), not written by hand: a minor is published once both
- * Core and Pro have a stable release in it, with the newest patch of each. The docs-versions workflow updates the
- * file when a release changes it.
+ * The list is derived from the release tags (resolveVersions), not written by hand: a minor is published once Core has
+ * a stable release in it, with the newest patch. Until Pro has one too, the entry has Pro's newest release before it,
+ * whose docs say so (proDocsBehind in src/lib/docs-versions.ts), so a release of Core never waits for Pro's. The
+ * docs-versions workflow updates the file when a release changes it.
  */
 import { readFileSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
@@ -87,7 +88,10 @@ export function versionProblems(versions) {
       const tag = entry[group];
       if (!tag) problems.push(`${version} has no ${group} tag.`);
       else if (!STABLE_TAG.test(tag)) problems.push(`${version}'s ${group} tag ${tag} is not a release tag (vX.Y.Z).`);
-      else if (minorOf(tag) !== version) problems.push(`${version}'s ${group} tag ${tag} is not a ${version} release.`);
+      else if (group === 'pro' ? compareMinors(minorOf(tag), version) > 0 : minorOf(tag) !== version)
+        problems.push(
+          `${version}'s ${group} tag ${tag} is not a ${version} release${group === 'pro' ? ', nor one before it' : ''}.`,
+        );
     }
   }
   return problems;
@@ -131,8 +135,10 @@ export function publishedTags(tags, publishedVersions) {
 }
 
 /**
- * The versions to publish, given each group's tags: every minor both groups released, the newest patch of each, from
- * the minor of the first releases sold (`firstSold`) on. With none sold yet (null), only the newest minor.
+ * The versions to publish, given each group's tags: every minor Core released, with its newest patch, from the minor of
+ * the first releases sold (`firstSold`) on. With none sold yet (null), only the newest minor. Each has the newest patch
+ * of Pro's same minor or, while Pro has no release in it, of Pro's last minor before it that may be shown; a minor with
+ * neither is left out.
  *
  * @param {Record<string, string[]>} tagsByGroup
  * @param {{ core: string, pro: string } | null} [firstSold]
@@ -150,14 +156,14 @@ export function resolveVersions(tagsByGroup, firstSold = FIRST_SOLD_RELEASE) {
     }
   }
 
-  const versions = [...newest.core.keys()]
-    .filter((minor) => newest.pro.has(minor))
-    .sort((a, b) => compareMinors(b, a))
-    .map((minor) => ({ version: minor, core: newest.core.get(minor), pro: newest.pro.get(minor) }));
+  const shown = (minor) => firstSold === null || compareMinors(minor, minorOf(firstSold.core)) >= 0;
+  const minors = (group) => [...newest[group].keys()].filter(shown).sort((a, b) => compareMinors(b, a));
+  const versions = minors('core').flatMap((minor) => {
+    const pro = minors('pro').find((candidate) => compareMinors(candidate, minor) <= 0);
+    return pro ? [{ version: minor, core: newest.core.get(minor), pro: newest.pro.get(pro) }] : [];
+  });
 
-  return firstSold === null
-    ? versions.slice(0, 1)
-    : versions.filter((entry) => compareMinors(entry.version, minorOf(firstSold.core)) >= 0);
+  return firstSold === null ? versions.slice(0, 1) : versions;
 }
 
 /**
