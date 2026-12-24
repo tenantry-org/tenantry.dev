@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { JsonLd } from '@/components/shared/json-ld';
 import { HomePage } from '@/components/home/home-page';
 import { latestDocsVersion } from '@/lib/docs-versions';
 import { SITE_ORIGIN } from '@/constants/site';
@@ -8,7 +9,6 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 // Tenantry Core as schema.org source code: the open-source library, at the release the docs are of.
 const CORE_SOURCE = {
-  '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
   name: 'Tenantry Core',
   description: 'Multi-tenancy for ASP.NET Core and EF Core applications, with tenant isolation that fails closed.',
@@ -23,11 +23,7 @@ const CORE_SOURCE = {
 export default function Home() {
   return (
     <>
-      <script
-        type={'application/ld+json'}
-        // JSON from constants: nothing a reader supplies.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(CORE_SOURCE).replaceAll('<', '\\u003c') }}
-      />
+      <JsonLd data={CORE_SOURCE} />
       <HomePage />
     </>
   );

@@ -6,8 +6,11 @@ export interface Offer {
   features: string[];
 }
 
+/** The major versions of the libraries Pro runs work for, as its packages are named and its compatibility guide lists. */
+export const PRO_LIBRARIES = 'Hangfire 1.8, Quartz.NET 4, MassTransit 8 and Rebus 8';
+
 /** How soon a support email is answered, as the site promises it. */
-export const SUPPORT_REPLY_WITHIN = '48 hours';
+export const SUPPORT_REPLY_WITHIN = 'two working days';
 
 /**
  * The single Tenantry Pro offer. Tenantry Core is free and open source; Pro is one subscription,
@@ -19,7 +22,7 @@ export const ProOffer: Offer = {
   description:
     'Migrations and provisioning for tenant databases and schemas, the tenant in background jobs and messages, audit logging, and offboarding.',
   features: [
-    'Hangfire, Quartz.NET, MassTransit and Rebus work runs as the tenant it was created for, and is refused for a suspended or deleted tenant',
+    `${PRO_LIBRARIES} work runs as the tenant it was created for, and is refused for a suspended or deleted tenant`,
     'Recurring jobs and background services that run once for each tenant',
     'Audit logging of each tenant’s inserts, updates and deletes',
     'Onboarding and offboarding in one call, including deleting a tenant’s rows from a shared database',

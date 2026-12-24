@@ -4,25 +4,26 @@ import { FormEvent, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/components/ui/use-toast';
+import { FORM_ERROR_ID, FormError } from '@/components/authentication/form-error';
 import { setNewPassword } from '@/app/reset-password/actions';
 
 export function ResetPasswordForm() {
-  const { toast } = useToast();
+  const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [pending, startTransition] = useTransition();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     if (password !== confirmation) {
-      toast({ description: 'The passwords do not match.', variant: 'destructive' });
+      setError('The passwords do not match.');
       return;
     }
     startTransition(async () => {
       // On success the action redirects to the dashboard.
       const result = await setNewPassword(password);
-      if (result?.error) toast({ description: result.error, variant: 'destructive' });
+      if (result?.error) setError(result.error);
     });
   }
 
@@ -39,6 +40,7 @@ export function ResetPasswordForm() {
           autoComplete={'new-password'}
           minLength={8}
           required={true}
+          aria-describedby={error ? FORM_ERROR_ID : undefined}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
@@ -53,10 +55,12 @@ export function ResetPasswordForm() {
           autoComplete={'new-password'}
           minLength={8}
           required={true}
+          aria-describedby={error ? FORM_ERROR_ID : undefined}
           value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)}
         />
       </div>
+      <FormError message={error} />
       <Button type={'submit'} className={'w-full'} disabled={pending} aria-busy={pending}>
         {pending ? 'Saving…' : 'Save password'}
       </Button>

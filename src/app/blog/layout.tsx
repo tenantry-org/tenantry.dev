@@ -6,7 +6,7 @@ export default function BlogLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <>
       <Header />
-      <main>{children}</main>
+      <main id={'main'}>{children}</main>
       <Footer />
     </>
   );

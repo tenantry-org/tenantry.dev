@@ -1,11 +1,16 @@
 import { LegalPage } from '@/components/legal/legal-page';
 import { LegalEntity } from '@/constants/legal-entity';
 
-export const metadata = { title: 'Terms of Service | Tenantry' };
+export const metadata = {
+  title: 'Terms of Service | Tenantry',
+  description:
+    'The terms for using the Tenantry website, Tenantry Pro and its package feed: subscriptions and billing, access, acceptable use and ending a subscription.',
+  alternates: { canonical: '/legal/terms' },
+};
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" lastUpdated="2026-11-03">
+    <LegalPage title="Terms of Service" lastUpdated="2026-12-24">
       <p>
         These Terms of Service (&quot;Terms&quot;) govern your access to and use of the Tenantry website, the Tenantry
         Pro software, the package feed, and related services (collectively, the &quot;Services&quot;) provided by{' '}
@@ -77,8 +82,7 @@ export default function TermsPage() {
         Tenantry Core and Tenantry Pro are released as 0.x versions until version 1.0, which will not be released before
         10 May 2027. Until then a minor release (0.9 after 0.8, for example) can change or remove public APIs, with the
         steps to update in its release notes. Features we describe as planned or on our roadmap may change or never be
-        released, and are not part of what you buy until they are released. Version 1.0 drops support for .NET 8 and
-        .NET 9.
+        released, and are not part of what you buy until they are released.
       </p>
 
       <h2>10. Contact</h2>

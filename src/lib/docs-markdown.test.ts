@@ -78,7 +78,7 @@ describe('docs as Markdown', () => {
   });
 
   it("states Pro's price, when it could be read, with the line that links the Pro page", () => {
-    expect(llmsTxt(pages, posts, { month: '£15', year: '£150' })).toContain(
+    expect(llmsTxt(pages, posts, { month: '£15', year: '£150', yearlySaving: 16 })).toContain(
       '- [Tenantry Pro](https://tenantry.dev/pro): what Pro adds, what the subscription includes, and its pricing. ' +
         'Pro costs £15 a month or £150 a year for your whole company. ' +
         'The checkout shows the price in your currency, with any tax.\n',

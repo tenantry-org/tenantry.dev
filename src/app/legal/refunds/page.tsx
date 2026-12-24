@@ -1,6 +1,11 @@
 import { LegalPage } from '@/components/legal/legal-page';
 
-export const metadata = { title: 'Refund Policy | Tenantry' };
+export const metadata = {
+  title: 'Refund Policy | Tenantry',
+  description:
+    'When a Tenantry Pro payment is refunded, how to ask for a refund, and what a refund does to your access and the releases you keep.',
+  alternates: { canonical: '/legal/refunds' },
+};
 
 export default function RefundsPage() {
   return (

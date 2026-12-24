@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const docs = source
     .getPages()
     .filter((page) => !/^\/docs\/v\d/.test(page.url))
-    .map((page) => ({ url: absoluteUrl(page.url), lastModified: page.data.lastModified }));
+    .map((page) => ({ url: absoluteUrl(page.url), lastModified: page.data.released }));
 
   return [
     ...pages.map((path) => ({ url: absoluteUrl(path) })),

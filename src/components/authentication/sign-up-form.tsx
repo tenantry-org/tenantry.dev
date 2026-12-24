@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { FormEvent, useState, useTransition } from 'react';
 import { AuthenticationForm } from '@/components/authentication/authentication-form';
 import { signup } from '@/app/signup/actions';
-import { useToast } from '@/components/ui/use-toast';
+import { FormError } from '@/components/authentication/form-error';
 import { useCaptcha } from '@/components/authentication/captcha';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function SignupForm({ next }: Props) {
-  const { toast } = useToast();
+  const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -23,10 +23,11 @@ export function SignupForm({ next }: Props) {
 
   function handleSignup(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     startTransition(async () => {
       const result = await signup({ email, password, captchaToken: captcha.token ?? undefined }, next);
       if ('error' in result) {
-        toast({ description: result.error, variant: 'destructive' });
+        setError(result.error);
         captcha.reset();
       } else setSentTo(email);
     });
@@ -56,8 +57,10 @@ export function SignupForm({ next }: Props) {
         password={password}
         onPasswordChange={(password) => setPassword(password)}
         newPassword={true}
+        hasError={error !== null}
       />
       {captcha.element}
+      <FormError message={error} />
       <Button
         type={'submit'}
         className={'w-full'}

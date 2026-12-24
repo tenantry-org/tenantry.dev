@@ -1,7 +1,12 @@
 import { LegalPage } from '@/components/legal/legal-page';
 import { LegalEntity } from '@/constants/legal-entity';
 
-export const metadata = { title: 'End User Licence Agreement | Tenantry Pro' };
+export const metadata = {
+  title: 'End User Licence Agreement | Tenantry Pro',
+  description:
+    'What a Tenantry Pro licence allows: who may use it, which releases you keep when a subscription ends, and shipping it inside your applications.',
+  alternates: { canonical: '/legal/eula' },
+};
 
 export default function EulaPage() {
   return (

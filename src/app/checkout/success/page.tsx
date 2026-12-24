@@ -15,7 +15,7 @@ export default function SuccessPage({ searchParams }: Props) {
   return (
     <div className={'flex min-h-screen flex-col bg-surface'}>
       <SimpleHeader />
-      <main className={'flex flex-1 items-center justify-center px-4 py-20'}>
+      <main id={'main'} className={'flex flex-1 items-center justify-center px-4 py-20'}>
         <div className={'flex max-w-lg flex-col items-center text-center'}>
           <div className={'flex h-16 w-16 items-center justify-center rounded-full bg-success-surface'}>
             <CircleCheck className={'h-8 w-8 text-success'} aria-hidden={true} />

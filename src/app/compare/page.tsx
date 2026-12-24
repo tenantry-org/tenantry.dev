@@ -24,7 +24,7 @@ const NOTES: { title: string; text: string | string[] }[] = [
     title: 'A database per tenant',
     text: [
       'Tenantry Core’s AddDbContextPerTenantDatabase, pooled or not, connects each context, or each pool lease, to the database of the tenant current when it is created. Before every connection EF Core opens and every command it runs, it checks that the same tenant is still current, and throws if not. Tenantry Pro creates and migrates tenant databases.',
-      'Finbuckle.MultiTenant’s docs have the context read the tenant’s connection string in OnConfiguring, with the tenant taken in its constructor and the context registered with AddDbContext; the context keeps that database. It documents no pooled path, and an open issue (#375) has the maintainer recommending against AddDbContextPool. Its EF Core package does not check, when a connection opens or a command runs, that the context’s database belongs to the tenant current then.',
+      'Finbuckle.MultiTenant’s docs have the context read the tenant’s connection string in OnConfiguring, with the tenant taken in its constructor or has an AddMultiTenantDbContext overload configure the options from the tenant; the context keeps that database. From version 11 it documents AddPooledMultiTenantDbContext for a shared database, and says not to use it when connection strings vary per tenant. Its EF Core package does not check, when a connection opens or a command runs, that the context’s database belongs to the tenant current then.',
       'ABP registers contexts with AddAbpDbContext and, in a unit of work, resolves the current tenant’s connection string each time a context is requested. Its EF Core integration does not check, when a connection opens or a command runs, that the context’s database belongs to the tenant current then. ABP provides a base class for a handler you write that migrates a tenant’s database when the tenant is created; managing tenants’ connection strings from a UI needs the commercial SaaS module.',
     ],
   },
@@ -38,7 +38,7 @@ const NOTES: { title: string; text: string | string[] }[] = [
   },
   {
     title: 'Versions',
-    text: `Tenantry’s releases are numbered 0.x: the newest is ${latestDocsVersion.version}, and 1.0 comes no earlier than ${V1_NOT_BEFORE}. From version 10, Finbuckle.MultiTenant’s major versions follow .NET’s, and version 10 targets .NET 10 only; its 9.x and 8.x lines still get fixes (9.4.15 and 8.1.20 on 30 October 2026). Tenantry supports ${DOTNET_SUPPORT}.`,
+    text: `Tenantry’s releases are numbered 0.x: the newest is ${latestDocsVersion.version}, and 1.0 comes no earlier than ${V1_NOT_BEFORE}. From version 10, Finbuckle.MultiTenant’s major versions follow .NET’s, so version 11 needs .NET 11 and version 10 .NET 10; version 10 still gets fixes (10.2.2 on 15 December 2026). Tenantry supports ${DOTNET_SUPPORT}.`,
   },
 ];
 
@@ -46,7 +46,7 @@ export default function ComparePage() {
   return (
     <>
       <Header />
-      <main className={'mx-auto max-w-6xl px-4 py-16 md:px-8 md:py-24'}>
+      <main id={'main'} className={'mx-auto max-w-6xl px-4 py-16 md:px-8 md:py-24'}>
         <h1 className={'text-4xl font-bold tracking-tight text-balance sm:text-5xl'}>How Tenantry compares</h1>
         <p className={'mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground'}>
           Tenantry beside three alternatives: your own query filters, Finbuckle.MultiTenant and ABP.
@@ -80,8 +80,8 @@ export default function ComparePage() {
           takes a Finbuckle.MultiTenant application to Tenantry step by step.
         </p>
         <p className={'mt-12 text-sm text-muted-foreground'}>
-          Checked in October 2026 against Finbuckle.MultiTenant 10.1.4 and ABP 10.6.1, their documentation, source and
-          packages, and on 7 October 2026 against Finbuckle’s Sponsors page. To report something out of date, email{' '}
+          Checked on 24 December 2026 against Finbuckle.MultiTenant 11.0.3, and in October 2026 against ABP 10.6.1:
+          their documentation, source and packages. To report something out of date, email{' '}
           <Link href={'mailto:support@tenantry.dev'} className={'text-link hover:underline'}>
             support@tenantry.dev
           </Link>

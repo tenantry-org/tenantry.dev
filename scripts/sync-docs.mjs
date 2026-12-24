@@ -105,7 +105,7 @@ function toFrontmatter(raw, group, source, dir, context, indexDescription) {
   const yamlTitle = title.replaceAll('"', String.raw`\"`);
   const yamlDesc = description.replaceAll('"', String.raw`\"`);
 
-  const released = source?.date ? `lastModified: "${source.date}"\n` : '';
+  const released = source?.date ? `released: "${source.date}"\n` : '';
   return `---\ntitle: "${yamlTitle}"\ndescription: "${yamlDesc}"\n${released}---\n\n${fixed}`;
 }
 

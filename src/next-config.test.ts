@@ -11,6 +11,16 @@ const rewritten = async (url: string) => {
 };
 
 describe('next.config', () => {
+  it('sends the addresses people try to the pages that have the content', async () => {
+    const redirected = async (path: string) => {
+      const response = await unstable_getResponseFromNextConfig({ url: `https://tenantry.dev${path}`, nextConfig });
+      return [response.status, response.headers.get('location')];
+    };
+
+    expect(await redirected('/pricing')).toEqual([308, 'https://tenantry.dev/pro#pricing']);
+    expect(await redirected('/changelog')).toEqual([308, 'https://tenantry.dev/docs/core/changelog']);
+  });
+
   it("serves each docs page's Markdown at its URL with .md on the end", async () => {
     expect(await rewritten('https://tenantry.dev/docs.md')).toBe('https://tenantry.dev/llms.mdx');
     expect(await rewritten('https://tenantry.dev/docs/core/tenant-stores.md')).toBe(

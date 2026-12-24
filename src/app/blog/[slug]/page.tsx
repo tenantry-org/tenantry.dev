@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { PostByline } from '@/components/blog/post-byline';
 import { PostLink } from '@/components/blog/post-link';
+import { JsonLd } from '@/components/shared/json-ld';
 import { TrackedLink } from '@/components/shared/tracked-link';
 import { getMDXComponents } from '@/mdx-components';
 import { getPost, postsWithPages } from '@/lib/blog';
+import { blogPosting } from '@/lib/structured-data';
 
 // A slug no post has: Cache Components needs at least one prerendered page, and a build may have no posts yet.
 const NO_POSTS = '-';
@@ -24,6 +26,7 @@ export default async function PostPage(props: Readonly<{ params: Promise<{ slug:
 
   return (
     <article className={'mx-auto max-w-3xl px-4 py-16 md:px-8 md:py-20'}>
+      <JsonLd data={blogPosting(post)} />
       <Link
         href={'/blog'}
         className={

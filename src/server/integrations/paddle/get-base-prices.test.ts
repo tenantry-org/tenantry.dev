@@ -12,7 +12,7 @@ describe('getBasePrices', () => {
 
     const prices = await getBasePrices({ month: 'pri_month', year: 'pri_year' }, paddle);
 
-    expect(prices).toEqual({ month: '£15', year: '£150' });
+    expect(prices).toEqual({ month: '£15', year: '£150', yearlySaving: 16 });
     expect(get.mock.calls.map(([id]) => id)).toEqual(['pri_month', 'pri_year']);
   });
 });

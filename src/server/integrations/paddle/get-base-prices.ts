@@ -1,7 +1,7 @@
 import 'server-only';
 import { cacheLife, io } from 'next/cache';
 import type { Price } from '@paddle/paddle-node-sdk';
-import { type BasePrices, formatBasePrice } from '@/lib/pro-price';
+import { type BasePrices, formatBasePrice, yearlySaving } from '@/lib/pro-price';
 import { serverConfig } from '@/server/config/server-config';
 import { getPaddleInstance } from '@/server/integrations/paddle/get-paddle-instance';
 
@@ -11,7 +11,11 @@ export async function getBasePrices(
   paddle = getPaddleInstance(),
 ): Promise<BasePrices> {
   const [month, year] = await Promise.all([priceIds.month, priceIds.year].map((id) => paddle.prices.get(id)));
-  return { month: unitPrice(month), year: unitPrice(year) };
+  return {
+    month: unitPrice(month),
+    year: unitPrice(year),
+    yearlySaving: yearlySaving(month.unitPrice, year.unitPrice),
+  };
 }
 
 /**

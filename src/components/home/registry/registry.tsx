@@ -5,15 +5,18 @@ import { CodeFigure } from '@/components/shared/code-figure';
 // Tenantry Core's tenant stores guide (docs/tenant-stores.md), whose code blocks Core's CI builds: its store and its
 // caching, wrapped to fit. It adds the access check that docs/access-control.md asks for in production, as the hero
 // does: a subdomain alone lets any caller name any tenant.
-const SNIPPET = `public sealed class TenantStore(AppDbContext db) : ITenantStore<string>
+export const REGISTRY_SNIPPET = `public sealed class TenantStore(AppDbContext db)
+    : ITenantStore<string>
 {
-    public async ValueTask<ITenantDescriptor<string>?> GetTenantAsync(
-        string tenantId, CancellationToken ct = default) =>
+    public async ValueTask<ITenantDescriptor<string>?>
+        GetTenantAsync(
+            string id, CancellationToken ct = default) =>
         await db.Tenants.AsNoTracking()
-            .FirstOrDefaultAsync(t => t.TenantId == tenantId, ct);
+            .FirstOrDefaultAsync(t => t.TenantId == id, ct);
 
-    public async ValueTask<IReadOnlyList<ITenantDescriptor<string>>> GetAllTenantsAsync(
-        CancellationToken ct = default) =>
+    public async
+        ValueTask<IReadOnlyList<ITenantDescriptor<string>>>
+        GetAllTenantsAsync(CancellationToken ct = default) =>
         await db.Tenants.AsNoTracking()
             .ToListAsync<ITenantDescriptor<string>>(ct);
 }
@@ -43,7 +46,7 @@ export function Registry() {
             Tenant stores <ArrowRight className={'h-3.5 w-3.5'} />
           </Link>
         </div>
-        <CodeFigure code={SNIPPET} caption={'TenantStore.cs'} />
+        <CodeFigure code={REGISTRY_SNIPPET} caption={'TenantStore.cs'} />
       </div>
     </section>
   );

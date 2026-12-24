@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { publishedSince } from '@/lib/docs-versions';
 
-// Checked in October 2026 against Finbuckle.MultiTenant 10.1.4 and ABP 10.6.1 (the documents in SOURCES, their source
-// and their packages), Finbuckle's Sponsors page on 7 October 2026, and Tenantry Core and Pro 0.8. Check them again
+// Finbuckle.MultiTenant checked on 24 December 2026 at 11.0.3, and at 10.1.4 where v10 is named; ABP in October 2026 at
+// 10.6.1 (the documents in SOURCES, their source and their packages); and Tenantry Core and Pro 0.8. Check them again
 // when any of them releases a major version. A row whose Finbuckle or ABP cell the sources do not support is left out,
 // not filled in.
+const FINBUCKLE = 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v11.0.3';
+
 const PROJECTS = ['Your own query filters', 'Finbuckle.MultiTenant', 'ABP', 'Tenantry'] as const;
 
 // The rules analyzers.md lists as warnings by default, worded as in features.tsx: Core 0.8.0 adds TNY1004 and widens
@@ -38,14 +40,19 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
   },
   {
     label: 'Tenant key type',
-    cells: ['Yours', 'string', 'Guid', 'Any IEquatable and IParsable type: Guid, int, string and others'],
+    cells: [
+      'Yours',
+      'Any IEquatable type from v11; string in v10',
+      'Guid',
+      'Any IEquatable and IParsable type: Guid, int, string and others',
+    ],
     fullOnly: true,
   },
   {
     label: 'DbContext pooling with a database per tenant',
     cells: [
       'You write it',
-      'Not documented; an open issue (#375) has the maintainer recommending against AddDbContextPool',
+      'No: v11 documents a pooled context for a shared database, and says not to use it when connection strings vary per tenant; v10 documents none',
       'Not documented',
       'Yes: AddDbContextPerTenantDatabase with pooled: true, which checks before each connection and command that the tenant has not changed',
     ],
@@ -78,7 +85,7 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
     label: 'Tenant stores',
     cells: [
       'Yours',
-      'In-memory, configuration, EF Core, distributed cache, HTTP remote and echo',
+      'In-memory, configuration, EF Core, HTTP remote and echo; a distributed cache, which from v11 sits in front of a store',
       'Configuration, and a database store with a management UI in the Tenant Management module',
       'An ITenantStore of three methods over whatever holds your tenants, cached by Core; an in-memory store for tests and demos',
     ],
@@ -89,29 +96,27 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
     cells: [
       'Yours',
       <>
-        {/* Finbuckle's README, at v10.1.4 and on main on 3 November 2026, gives the fee's start as "November 10th,
-            20026", a typo, so the sentence states no date. */}
-        Apache-2.0. Its{' '}
+        {/* The terms moved three times in the four months to December 2026, so the amounts are left to its pages. */}
+        Source Apache-2.0. From v11, the official packages are under an{' '}
         <a
-          href={'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/README.md#open-source-maintenance-fee'}
+          href={`${FINBUCKLE}/OSMFEULA.txt`}
           target={'_blank'}
           rel={'noopener noreferrer'}
           className={'text-link hover:underline'}
         >
-          README
-        </a>{' '}
-        says that use of its official releases in revenue-generating activities requires adherence to an Open Source
-        Maintenance Fee. Its{' '}
+          Open Source Maintenance Fee agreement
+        </a>
+        : an organisation with annual gross revenue of US$1M or more that uses them in revenue-generating work pays a
+        monthly{' '}
         <a
           href={'https://github.com/sponsors/Finbuckle'}
           target={'_blank'}
           rel={'noopener noreferrer'}
           className={'text-link hover:underline'}
         >
-          Sponsors page
-        </a>{' '}
-        sets the fee at $10 to $60 a month by number of employees, for organisations with annual gross revenue of at
-        least US$10,000.
+          fee
+        </a>
+        . v10 does not require it
       </>,
       'LGPL-3.0; the SaaS module needs a commercial ABP licence (Team or higher)',
       <>
@@ -129,24 +134,24 @@ const SOURCES: { project: string; links: { label: string; href: string }[] }[] =
   {
     project: 'Finbuckle.MultiTenant',
     links: [
-      { label: 'EF Core', href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/docs/EFCore.md' },
-      { label: 'Stores', href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/docs/Stores.md' },
+      { label: 'EF Core', href: `${FINBUCKLE}/docs/EFCore.md` },
+      { label: 'Stores', href: `${FINBUCKLE}/docs/Stores.md` },
       {
         label: 'Strategies',
-        href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/docs/Strategies.md',
+        href: `${FINBUCKLE}/docs/Strategies.md`,
       },
-      { label: 'Options', href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/docs/Options.md' },
+      { label: 'Options', href: `${FINBUCKLE}/docs/Options.md` },
       {
         label: 'Authentication',
-        href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/docs/Authentication.md',
+        href: `${FINBUCKLE}/docs/Authentication.md`,
       },
       {
         label: 'TenantInfo',
-        href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/src/Finbuckle.MultiTenant.Abstractions/TenantInfo.cs',
+        href: `${FINBUCKLE}/src/Finbuckle.MultiTenant.Abstractions/TenantInfo.cs`,
       },
-      { label: 'README', href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v10.1.4/README.md' },
+      { label: 'README', href: `${FINBUCKLE}/README.md` },
       { label: 'Sponsors page', href: 'https://github.com/sponsors/Finbuckle' },
-      { label: 'Issue #375', href: 'https://github.com/Finbuckle/Finbuckle.MultiTenant/issues/375' },
+      { label: 'Maintenance fee agreement', href: `${FINBUCKLE}/OSMFEULA.txt` },
       { label: 'NuGet', href: 'https://www.nuget.org/packages/Finbuckle.MultiTenant.EntityFrameworkCore' },
     ],
   },
@@ -177,7 +182,7 @@ export function ComparisonTable({ full = false }: Readonly<{ full?: boolean }>) 
         <table className={'w-full min-w-[720px] text-left text-sm'}>
           <thead>
             <tr className={'border-b border-border'}>
-              <th className={'p-4'} />
+              <th className={'sticky left-0 bg-card p-4'} />
               {PROJECTS.map((project) => (
                 <th
                   key={project}
@@ -192,7 +197,7 @@ export function ComparisonTable({ full = false }: Readonly<{ full?: boolean }>) 
           <tbody>
             {rows.map((row) => (
               <tr key={row.label} className={'border-b border-border last:border-0 align-top'}>
-                <th scope={'row'} className={'p-4 font-medium'}>
+                <th scope={'row'} className={'sticky left-0 max-w-32 bg-card p-4 font-medium md:max-w-none'}>
                   {row.label}
                 </th>
                 {row.cells.map((cell, index) => (
