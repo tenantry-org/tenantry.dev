@@ -21,7 +21,7 @@ export default function CheckoutPage({ params }: Props) {
   return (
     <div className={'min-h-screen bg-surface'}>
       <SimpleHeader backHref={'/#pricing'} backLabel={'Back to pricing'} />
-      <main className={'mx-auto max-w-6xl px-4 py-10 md:px-8 md:py-16'}>
+      <main id={'main'} className={'mx-auto max-w-6xl px-4 py-10 md:px-8 md:py-16'}>
         <Suspense fallback={<Skeleton className={'h-[600px] w-full rounded-xl'} />}>
           <Checkout params={params} />
         </Suspense>

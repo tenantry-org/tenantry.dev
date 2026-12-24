@@ -1,11 +1,16 @@
 import { LegalPage } from '@/components/legal/legal-page';
 import { LegalEntity } from '@/constants/legal-entity';
 
-export const metadata = { title: 'Privacy Policy | Tenantry' };
+export const metadata = {
+  title: 'Privacy Policy | Tenantry',
+  description:
+    'What personal data Tenantry collects, why, who processes it, how long it is kept and how to ask for it, correct it or have it deleted.',
+  alternates: { canonical: '/legal/privacy' },
+};
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="2026-11-02">
+    <LegalPage title="Privacy Policy" lastUpdated="2026-12-24">
       <p>
         This Privacy Policy explains how {LegalEntity.name} (&quot;Tenantry&quot;, &quot;we&quot;) collects, uses, and
         protects personal data when you use our website and Services.
@@ -65,21 +70,27 @@ export default function PrivacyPage() {
         <li>To understand, in aggregate, how the website is used and how fast it is, so we can improve it.</li>
       </ul>
 
-      <h2>3. Processors</h2>
+      <h2>3. Paddle and our processors</h2>
       <p>
-        We share data with sub-processors that operate the Services on our behalf, each under its own terms: Paddle
-        (billing, as merchant of record), Supabase (authentication and database), GitHub (sign-in, if you use it),
-        Vercel (hosting, Web Analytics and Speed Insights), Resend (email) and Cloudflare (Turnstile, which checks that
-        the sign-up, log-in and password reset forms are used by a person rather than a script). Some of them process
-        data outside the UK and the EEA, under appropriate safeguards such as standard contractual clauses.
+        Paddle sells Tenantry Pro to you as our merchant of record. It collects your payment and billing details itself,
+        under its own <a href="https://www.paddle.com/legal/privacy">privacy notice</a>, and sends us the billing data
+        described in section 1.
+      </p>
+      <p>
+        We share data with sub-processors that operate the Services on our behalf, each under its own terms: Supabase
+        (authentication and database), GitHub (sign-in, if you use it), Vercel (hosting, Web Analytics and Speed
+        Insights), Resend (email) and Cloudflare (Turnstile, which checks that the sign-up, log-in and password reset
+        forms are used by a person rather than a script). Some of them process data outside the UK and the EEA, under
+        appropriate safeguards such as standard contractual clauses.
       </p>
 
       <h2>4. Cookies and analytics</h2>
       <p>
-        We set only the cookies needed to keep you signed in. Paddle sets its own cookies when it shows prices or takes
-        a payment, to prevent fraud and complete the checkout. Our analytics set no cookies: Vercel Web Analytics counts
-        visits using a hash of the request that is discarded within 24 hours and cannot be used to identify you, and
-        Speed Insights records how quickly pages load. Neither follows you across other websites.
+        We set only the cookies needed to keep you signed in. Paddle&apos;s script loads only at the checkout, or when
+        you ask for the price in your currency, and Paddle can then set its own cookies, to prevent fraud and complete
+        the checkout. Our analytics set no cookies: Vercel Web Analytics counts visits using a hash of the request that
+        is discarded within 24 hours and cannot be used to identify you, and Speed Insights records how quickly pages
+        load. Neither follows you across other websites.
       </p>
 
       <h2>5. Data retention</h2>
@@ -91,9 +102,9 @@ export default function PrivacyPage() {
 
       <h2>6. Your rights</h2>
       <p>
-        Depending on your jurisdiction you may have rights to access, correct, export, or delete your personal data, and
-        to complain to a data-protection authority (in the UK, the Information Commissioner&apos;s Office). Contact us
-        to exercise them.
+        Depending on your jurisdiction you may have rights to access, correct, export, or delete your personal data, to
+        restrict or object to how we use it, and to complain to a data-protection authority (in the UK, the Information
+        Commissioner&apos;s Office). Contact us to exercise them.
       </p>
 
       <h2>7. Contact</h2>

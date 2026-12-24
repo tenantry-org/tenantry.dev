@@ -19,7 +19,7 @@ export function LegalPage({ title, lastUpdated, children }: Props) {
   return (
     <div className={'flex min-h-screen flex-col'}>
       <SimpleHeader />
-      <main className={'mx-auto w-full max-w-3xl flex-1 px-4 py-12 md:px-8 md:py-16'}>
+      <main id={'main'} className={'mx-auto w-full max-w-3xl flex-1 px-4 py-12 md:px-8 md:py-16'}>
         <h1 className={'text-3xl font-bold tracking-tight md:text-4xl'}>{title}</h1>
         <p className={'mt-2 text-sm text-muted-foreground'}>Last updated: {lastUpdated}</p>
         <div

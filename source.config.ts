@@ -10,7 +10,7 @@ export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     // The day of the release a page's docs are from (scripts/sync-docs.mjs), for the sitemap.
-    schema: pageSchema.extend({ lastModified: z.iso.date().optional() }),
+    schema: pageSchema.extend({ released: z.iso.date().optional() }),
     postprocess: {
       includeProcessedMarkdown: {
         headingIds: false,

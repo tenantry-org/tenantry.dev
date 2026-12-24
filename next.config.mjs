@@ -82,6 +82,13 @@ const nextConfig = {
       { source: '/docs/:path*.md', destination: '/llms.mdx/:path*' },
     ];
   },
+  // Addresses people try that the site has under another path.
+  async redirects() {
+    return [
+      { source: '/pricing', destination: '/pro#pricing', permanent: true },
+      { source: '/changelog', destination: '/docs/core/changelog', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

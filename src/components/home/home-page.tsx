@@ -11,7 +11,7 @@ export function HomePage() {
   return (
     <>
       <Header />
-      <main>
+      <main id={'main'}>
         <HeroSection />
         <ProofStrip samples={'core'} />
         <Features />

@@ -1,3 +1,4 @@
+import { SkipLink } from '@/components/shared/skip-link';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
@@ -9,6 +10,7 @@ export function SimpleHeader({
 }: Readonly<{ backHref?: string; backLabel?: string }>) {
   return (
     <header className={'border-b border-border/70 bg-background'}>
+      <SkipLink />
       <div className={'mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-8'}>
         <Link href={'/'} aria-label={'Tenantry home'} className={'text-foreground'}>
           <Logo className={'h-6'} />

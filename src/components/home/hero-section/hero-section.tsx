@@ -11,14 +11,14 @@ import { V1_NOT_BEFORE } from '@/constants/dotnet-support';
 // (docs/access-control.md): a header alone lets any caller name any tenant. The store's comment says the in-memory
 // store is for development, as the guide does, so the snippet does not read as a production setup; the Registry
 // section below shows a store of your own.
-const SNIPPET = `builder.Services.AddTenantry<Guid>(tenant => tenant
-    .ResolveFromHeader("X-Tenant-Id")           // names the tenant
-    .ValidateTenantAccessByClaim("tenant_id")   // the user may use it
-    .UseInMemoryStore(tenants));                // for development only
+export const HERO_SNIPPET = `builder.Services.AddTenantry<Guid>(tenant => tenant
+    .ResolveFromHeader("X-Tenant-Id")          // names it
+    .ValidateTenantAccessByClaim("tenant_id")  // checks access
+    .UseInMemoryStore(tenants));               // development
 
 builder.Services.AddDbContext<AppDbContext>(options => options
     .UseSqlServer(connectionString)
-    .UseTenantry());                            // isolates the data
+    .UseTenantry());                           // isolates data
 
 // Tenant-owned: stamped on insert, filtered in every query.
 public class Order : ITenantEntity<Guid>
@@ -30,7 +30,7 @@ public class Order : ITenantEntity<Guid>
 // Highlighted once and cached: highlighting reads the clock (Date.now()), which prerendering refuses otherwise.
 async function highlightedSnippet() {
   'use cache';
-  return highlight(SNIPPET, {
+  return highlight(HERO_SNIPPET, {
     lang: 'csharp',
     theme: 'github-dark-default',
   });
@@ -49,11 +49,11 @@ export async function HeroSection() {
       />
       <div
         className={
-          'relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-16 md:px-8 md:pt-24 lg:grid-cols-[1.05fr_1fr]'
+          'relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-16 md:px-8 md:pt-24 lg:grid-cols-[1fr_1.15fr]'
         }
       >
         <div className={'flex flex-col items-start'}>
-          {/* 1.0 comes no earlier than this date and drops .NET 8 and 9: the compatibility guide explains it. */}
+          {/* 1.0 comes no earlier than this date: the compatibility guide explains it. */}
           <Link
             href={'/docs/core/compatibility#net-versions'}
             className={
@@ -95,6 +95,9 @@ export async function HeroSection() {
               </Link>
             </Button>
           </div>
+          <p className={'mt-4 text-sm text-muted-foreground'}>
+            Core is open source (Apache-2.0) and free for commercial use.
+          </p>
         </div>
 
         <figure

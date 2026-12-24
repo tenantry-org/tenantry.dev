@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basePriceSentence, formatBasePrice } from './pro-price';
+import { basePriceSentence, formatBasePrice, yearlySaving } from './pro-price';
 
 describe('formatBasePrice', () => {
   it("reads Paddle's amount in the currency's lowest unit, and leaves out a zero fraction", () => {
@@ -10,6 +10,21 @@ describe('formatBasePrice', () => {
 
   it('reads a currency with no minor unit as whole units', () => {
     expect(formatBasePrice('1500', 'JPY')).toBe('¥1,500');
+  });
+});
+
+describe('yearlySaving', () => {
+  const gbp = (amount: string) => ({ amount, currencyCode: 'GBP' });
+
+  it('is what a year saves over twelve months, in whole percent, never rounded up', () => {
+    expect(yearlySaving(gbp('1500'), gbp('15000'))).toBe(16);
+    expect(yearlySaving(gbp('1000'), gbp('9000'))).toBe(25);
+  });
+
+  it('is null when a year costs no less, or in another currency', () => {
+    expect(yearlySaving(gbp('1500'), gbp('18000'))).toBeNull();
+    expect(yearlySaving(gbp('1500'), gbp('20000'))).toBeNull();
+    expect(yearlySaving(gbp('1500'), { amount: '150', currencyCode: 'USD' })).toBeNull();
   });
 });
 

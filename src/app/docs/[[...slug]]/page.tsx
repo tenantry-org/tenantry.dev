@@ -4,6 +4,9 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
+import { JsonLd } from '@/components/shared/json-ld';
+import { docsBreadcrumbs } from '@/lib/structured-data';
+import { searchTitle } from '@/lib/search-title';
 import {
   docsVersionOf,
   latestDocsVersion,
@@ -31,10 +34,12 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
 
   const MDX = page.data.body;
   const version = docsVersionOf(page.slugs);
-  const olderPro = slugsWithinVersion(page.slugs)[0] === 'pro' ? proDocsBehind(version) : null;
+  const isPro = slugsWithinVersion(page.slugs)[0] === 'pro';
+  const olderPro = isPro ? proDocsBehind(version) : null;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
+      <JsonLd data={docsBreadcrumbs({ slugs: page.slugs, title: page.data.title ?? '', url: page.url })} />
       {!version.latest && (
         <Callout type={'warn'} title={`These are the docs for version ${version.version}`}>
           The latest release is {latestDocsVersion.version}.{' '}
@@ -56,6 +61,15 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
       >
         View as Markdown
       </a>
+      {isPro && (
+        // The sidebar's GitHub link is Core's repository.
+        <a
+          href={'https://github.com/tenantry-org/tenantry-pro-docs'}
+          className={'-mt-2 w-fit text-sm text-fd-muted-foreground hover:text-fd-foreground'}
+        >
+          Pro’s samples on GitHub
+        </a>
+      )}
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>
@@ -74,7 +88,7 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const version = docsVersionOf(page.slugs);
 
   return {
-    title: `${page.data.title}${version.latest ? '' : ` (v${version.version})`} | Tenantry docs`,
+    title: `${searchTitle(slugsWithinVersion(page.slugs)) ?? page.data.title}${version.latest ? '' : ` (v${version.version})`} | Tenantry docs`,
     description: page.data.description,
     // Search engines should send readers to the latest docs, not an older version's copy of the page. The page's
     // Markdown is its alternate for AI agents.

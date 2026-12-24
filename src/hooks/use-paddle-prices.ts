@@ -6,7 +6,9 @@ import { publicConfig } from '@/lib/public-config';
 /** Each Pro price's total, formatted for the visitor, by Paddle price id. */
 export type PaddlePrices = Record<string, string>;
 
-export type PricesState = { status: 'loading' } | { status: 'ready'; prices: PaddlePrices } | { status: 'failed' };
+/** The visitor's own prices: `idle` until they ask for them. */
+export type PricesState =
+  { status: 'idle' } | { status: 'loading' } | { status: 'ready'; prices: PaddlePrices } | { status: 'failed' };
 
 /** The Pro offer's prices for the visitor, once Paddle.js is ready; 'failed' when it or the preview fails. */
 export function usePaddlePrices(paddle: PaddleState): PricesState {
