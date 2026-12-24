@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FakeCall, FakeTable } from '@/test/fake-supabase';
 import { testServerConfig } from '@/test/server-config';
-import { getAccessView, getBillingView, getInstallView, readEntitlement } from './pro-pages';
+import { getAccessView, getBillingView, getCurrentSubscription, getInstallView, readEntitlement } from './pro-pages';
 
 const state = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
@@ -383,5 +383,38 @@ describe('getBillingView', () => {
 
       await expect(getBillingView(paddle)).resolves.toMatchObject({ subscriptions: [] });
     });
+  });
+});
+
+describe('getCurrentSubscription', () => {
+  const subscription = (status: string, extra: Record<string, unknown> = {}) => ({
+    subscription_id: 'sub_1',
+    status,
+    product_id: 'pro_01',
+    scheduled_change_action: null,
+    ...extra,
+  });
+  const having = async (...list: unknown[]) => {
+    state.tables.subscriptions = { list };
+    return getCurrentSubscription(paddle);
+  };
+
+  it.each(['active', 'trialing', 'past_due'])('is renewing while one is %s', async (status) => {
+    await expect(having(subscription('canceled'), subscription(status))).resolves.toBe('renewing');
+  });
+
+  it('is ending only when every running one is set to cancel', async () => {
+    const ending = subscription('active', { scheduled_change_action: 'cancel' });
+
+    await expect(having(ending)).resolves.toBe('ending');
+    await expect(having(ending, subscription('active'))).resolves.toBe('renewing');
+  });
+
+  it('is null without a running Pro subscription, or a billing account', async () => {
+    await expect(having()).resolves.toBeNull();
+    await expect(having(subscription('canceled'), subscription('paused'))).resolves.toBeNull();
+    await expect(having(subscription('active', { product_id: 'pro_02' }))).resolves.toBeNull();
+    state.tables.customers = {};
+    await expect(having(subscription('active'))).resolves.toBeNull();
   });
 });

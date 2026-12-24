@@ -1,8 +1,10 @@
 import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { SimpleHeader } from '@/components/shared/simple-header';
+import { AlreadySubscribed } from '@/components/checkout/already-subscribed';
 import { CheckoutContents } from '@/components/checkout/checkout-contents';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getCurrentSubscription } from '@/server/billing/pro-pages';
 import { getCurrentUser } from '@/server/db/current-user';
 import { isOfferPrice } from '@/constants/pro-offer';
 import { publicConfig } from '@/lib/public-config';
@@ -39,6 +41,27 @@ async function Checkout({ params }: Props) {
   const user = await getCurrentUser().catch(() => null);
   if (!user?.email) redirect(`/signup?next=${encodeURIComponent(`/checkout/${priceId}`)}`);
 
-  // Keyed by price, so another price gets a checkout of its own.
-  return <CheckoutContents key={priceId} priceId={priceId} userEmail={user.email} />;
+  // If it cannot be read, the sale goes ahead: a second subscription is alerted on and refunded (apply-paddle-event.ts).
+  const subscription = await getCurrentSubscription().catch((error: unknown) => {
+    console.error('Checkout: could not read whether the buyer already subscribes:', error);
+    return null;
+  });
+  if (subscription === 'renewing') return <AlreadySubscribed />;
+
+  return (
+    <>
+      {subscription === 'ending' && (
+        <p className={'mb-6 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground'}>
+          Your current subscription is set to end, and is paid for until then. A new one is charged from today; to keep
+          the one you have instead, email{' '}
+          <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
+            support@tenantry.dev
+          </a>
+          .
+        </p>
+      )}
+      {/* Keyed by price, so another price gets a checkout of its own. */}
+      <CheckoutContents key={priceId} priceId={priceId} userEmail={user.email} />
+    </>
+  );
 }

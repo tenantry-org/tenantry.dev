@@ -65,6 +65,33 @@ describe('applyPaddleEvent', () => {
     expect(deps.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('tells the operator when a customer starts a second Pro subscription, and pays twice', async () => {
+    const start = (subscriptionId: string, productId = 'pro_01') =>
+      applyPaddleEvent(
+        delivered(
+          subscriptionEvent({
+            eventId: `evt_${subscriptionId}`,
+            eventType: 'subscription.created',
+            occurredAt: '2026-09-28T11:00:00Z',
+            status: 'active',
+            subscriptionId,
+            productId,
+          }),
+        ),
+        deps,
+      );
+
+    await start('sub_01');
+    await start('sub_other', 'pro_02');
+    expect(deps.alertOperator).not.toHaveBeenCalled();
+    await start('sub_02');
+
+    expect(deps.alertOperator).toHaveBeenCalledExactlyOnceWith(
+      'Customer ctm_01 has 2 Pro subscriptions',
+      expect.stringContaining('sub_01, sub_02'),
+    );
+  });
+
   it('records a subscription to another product but entitles its customer to nothing', async () => {
     await applyPaddleEvent(
       delivered(

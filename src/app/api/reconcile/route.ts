@@ -1,5 +1,6 @@
 import { reconcileEntitlements } from '@/server/billing/reconcile-entitlements';
-import { serverConfig } from '@/server/config/server-config';
+import { isCronRequest } from '@/server/config/cron-request';
+import { takeUndeliveredAlerts } from '@/server/integrations/email/alerts';
 
 // Reconciliation endpoint, wired for Vercel Cron (see vercel.json). Vercel invokes scheduled jobs with
 // a GET request and an `Authorization: Bearer <CRON_SECRET>` header it injects automatically when the
@@ -8,12 +9,8 @@ import { serverConfig } from '@/server/config/server-config';
 // any job that failed. It reads the request's headers, so it is never prerendered.
 export const maxDuration = 60; // reconcile asks Paddle for each customer's payments; give it headroom
 
-function authorized(request: Request): boolean {
-  return request.headers.get('authorization') === `Bearer ${serverConfig().cronSecret}`;
-}
-
 async function handle(request: Request) {
-  if (!authorized(request)) {
+  if (!isCronRequest(request)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -21,7 +18,11 @@ async function handle(request: Request) {
     // The run starts no job once 45 seconds have passed since it began, so the one it is running has the rest of
     // maxDuration to finish. Jobs it does not reach run in later drains.
     const result = await reconcileEntitlements({ budgetMs: 45_000 });
-    return Response.json({ status: 'ok', ...result });
+    const undeliveredAlerts = takeUndeliveredAlerts();
+    return Response.json(
+      { status: undeliveredAlerts ? 'alerts not emailed' : 'ok', ...result, undeliveredAlerts },
+      { status: undeliveredAlerts ? 500 : 200 },
+    );
   } catch (error) {
     console.error('Reconcile failed:', error);
     return Response.json({ error: 'Reconcile failed' }, { status: 500 });

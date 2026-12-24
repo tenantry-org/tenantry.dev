@@ -27,7 +27,11 @@ export type Job = { id: string; attempts: number } & (
   | { kind: 'reconcile'; customerId: string }
 );
 
-/** Attempts before a job is marked failed. With the backoff below they span about 8 hours. */
+/**
+ * Attempts before a job is marked failed. The waits below add up to about six hours, and a due job runs only when
+ * something drains the jobs (a webhook, /api/jobs or the daily reconcile run), so with the daily run alone they can
+ * take days.
+ */
 export const MAX_ATTEMPTS = 12;
 
 /** Minutes to wait before the next attempt: doubling from one minute, capped at an hour. */
@@ -163,6 +167,21 @@ export async function retryJob(job: Job, failure: unknown, now: Date = new Date(
   if (error) throw error;
 
   return giveUp ? 'failed' : 'retrying';
+}
+
+/** How many jobs of a kind that were stored before `cutoff` are still waiting to run. */
+export async function countPendingJobsBefore(kind: Job['kind'], cutoff: Date): Promise<number> {
+  const supabase = createServiceRoleClient();
+  const { error, count } = await supabase
+    .from('customer_jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('kind', kind)
+    .eq('status', 'pending')
+    .lt('created_at', cutoff.toISOString());
+
+  if (error) throw error;
+
+  return count ?? 0;
 }
 
 /**

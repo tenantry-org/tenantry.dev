@@ -55,7 +55,7 @@ export interface ServerConfig extends PublicConfig {
   /**
    * The gate for issuing licences automatically. Only PROVISIONING_MODE=auto enables it; unset or `manual` records
    * purchases and entitlements, and the package feed follows them, but no licence is issued until the operator does it
-   * by hand. Which customers can be issued one is decided by the environment, not a list: each has its own Paddle
+   * by hand (each customer who needs one is alerted on). It must be set in production once checkout is on. Which customers can be issued one is decided by the environment, not a list: each has its own Paddle
    * account, database and signing key, checked here.
    */
   provisioning: 'manual' | 'auto';
@@ -134,6 +134,14 @@ export function validateServerConfig(
   const provisioning = mode?.toLowerCase() ?? 'manual';
   if (provisioning !== 'manual' && provisioning !== 'auto') {
     problems.push(`PROVISIONING_MODE must be "manual" or "auto", or unset for manual (it is "${mode}")`);
+  }
+  // Unset means manual, in which a buyer gets no licence key until the operator issues it: a choice to make, not a
+  // default to miss, once anyone can buy.
+  if (production && publicConfig.checkoutEnabled && !mode) {
+    problems.push(
+      'PROVISIONING_MODE is not set while checkout is on: set "auto" to issue licence keys automatically, or ' +
+        '"manual" to issue each one by hand',
+    );
   }
 
   const licenceSigningKey = signingKey(

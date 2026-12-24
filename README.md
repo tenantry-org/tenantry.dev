@@ -23,7 +23,8 @@ Paddle (merchant of record) ──webhook──▶ /api/webhook ──▶ subscr
                                                               (Supabase, service role)
 customer ─▶ /dashboard/pro ─▶ feed tokens ─▶ dotnet restore ─▶ /feed/v3 ─▶ the releases their entitlement allows
 release workflow ─▶ PUT /feed/v3/package (publish key) ─▶ pro_releases, pro_packages + the storage bucket
-cron ─▶ /api/reconcile ─▶ recompute access and entitlement, retry what failed
+daily cron ─▶ /api/reconcile ─▶ recompute access and entitlement, retry what failed
+every few minutes ─▶ /api/jobs ─▶ retry what failed
 ```
 
 The package feed (`/feed/v3/index.json`, `src/server/feed`) serves an active or in-grace subscriber every release and a
@@ -319,6 +320,13 @@ through `serverConfig()` (`src/server/config/server-config.ts`), which the serve
 browser through `publicConfig()` (`src/lib/public-config.ts`): the `NEXT_PUBLIC_` variables it uses, which are
 compiled into the build, so the build checks them too and a change needs a redeploy. (`NEXT_PUBLIC_SITE_URL` is read
 by the server only.) ESLint keeps `process.env` out of other code.
+
+Two routes run by themselves, with the bearer secret `CRON_SECRET`. Vercel Cron calls `/api/reconcile` once a day
+(`vercel.json`), and only on the production deployment. `/api/jobs` runs the jobs that are due, so a payment event that
+failed is retried within minutes instead of at the next webhook or daily run: call it every 5 to 10 minutes from an
+external scheduler or uptime monitor that can send a header, since Vercel's Hobby plan allows only daily crons (on
+Pro, add it to `vercel.json`). The operator is alerted when an event has failed three times, and by the daily run when
+one has waited for more than an hour.
 
 Every page is sent with a Content-Security-Policy (`next.config.mjs`, `contentSecurityPolicy`): a page's scripts may
 call only the site, the Supabase project and Paddle, scripts load only from the site, Paddle and Turnstile, frames

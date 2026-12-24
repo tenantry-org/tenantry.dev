@@ -129,6 +129,23 @@ describe('syncCustomer', () => {
     expect(emailSubjects()).toEqual(['Your Tenantry Pro subscription has ended']);
   });
 
+  it('in manual mode tells the operator once that a customer is waiting for a key, and not when they have one', async () => {
+    deps.config = testServerConfig({ provisioning: 'manual' });
+
+    await entitle();
+    await entitle();
+    expect(deps.alertOperator).toHaveBeenCalledExactlyOnceWith(
+      'Issue a licence key for customer ctm_1',
+      expect.stringContaining('PROVISIONING_MODE'),
+    );
+    vi.clearAllMocks();
+
+    await entitle({ status: 'canceled' });
+    await deps.store.recordLicence({ customerId: 'ctm_1', jwt: 'by hand' });
+    await expect(entitle()).resolves.toBe('started');
+    expect(deps.alertOperator).not.toHaveBeenCalled();
+  });
+
   it('issues the licence once provisioning is automatic, without welcoming the customer a second time', async () => {
     deps.config = testServerConfig({ provisioning: 'manual' });
     await entitle();

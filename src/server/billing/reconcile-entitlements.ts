@@ -1,6 +1,6 @@
 import 'server-only';
 import { customersToReconcile } from '@/server/db/billing-store';
-import { deleteDoneJobsBefore, enqueueReconcileJobs } from '@/server/db/customer-jobs';
+import { countPendingJobsBefore, deleteDoneJobsBefore, enqueueReconcileJobs } from '@/server/db/customer-jobs';
 import { deleteFeedDownloadsBefore } from '@/server/db/package-feed';
 import type { DrainResult } from '@/server/jobs/worker';
 import { processJobs } from '@/server/billing/process-jobs';
@@ -15,7 +15,8 @@ import { errorMessage } from '@/lib/errors';
  * them; a deletion that fails is logged and alerted on, and the run goes on. The worker runs each reconcile
  * (reconcile-customer.ts) in order with that customer's Paddle events and never alongside one, so reconciling cannot
  * race a webhook: it sees the customer's entitlements as the events before it left them. Jobs the run does not reach,
- * or that fail and back off, are picked up by later runs and webhooks.
+ * or that fail and back off, are picked up by /api/jobs, later runs and webhooks. Last, it tells the operator when jobs
+ * have been waiting too long.
  */
 export interface ReconcileResult {
   customers: number;
@@ -24,6 +25,8 @@ export interface ReconcileResult {
   feedDownloadsDeleted: number | null;
   /** Null if the deletion failed. */
   doneJobsDeleted: number | null;
+  /** Jobs that are still waiting after the run and are late (LATE_EVENT_HOURS, LATE_RECONCILE_DAYS); null if the count failed. */
+  lateJobs: number | null;
 }
 
 /** How long the package feed's download records are kept: the period the privacy policy states. */
@@ -33,7 +36,12 @@ export const FEED_DOWNLOAD_RETENTION_DAYS = 90;
  * retries a delivery for about three days, so a retry still finds its job and is not run twice.
  */
 export const DONE_JOB_RETENTION_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a Paddle event may wait before the operator is told: a buyer may have paid and have no access. */
+export const LATE_EVENT_HOURS = 1;
+/** How long a reconcile may wait before the operator is told: the daily runs then no longer reach every customer. */
+export const LATE_RECONCILE_DAYS = 2;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 /**
  * What the reconcile run uses: who to reconcile (the billing store), the customer jobs, the download records, and the
@@ -45,6 +53,7 @@ export interface ReconcileDeps {
   processJobs: (options: { deadline?: number }) => Promise<DrainResult>;
   deleteFeedDownloadsBefore: (cutoff: Date) => Promise<number>;
   deleteDoneJobsBefore: (cutoff: Date) => Promise<number>;
+  countPendingJobsBefore: (kind: 'paddle_event' | 'reconcile', cutoff: Date) => Promise<number>;
   alertOperator: (subject: string, detail: string) => Promise<void>;
 }
 
@@ -54,6 +63,7 @@ const defaultReconcileDeps: ReconcileDeps = {
   processJobs,
   deleteFeedDownloadsBefore,
   deleteDoneJobsBefore,
+  countPendingJobsBefore,
   alertOperator,
 };
 
@@ -88,7 +98,34 @@ export async function reconcileEntitlements(
   await deps.enqueueReconcileJobs(customerIds, now);
   const jobs = await deps.processJobs({ deadline: budgetMs === undefined ? undefined : now.getTime() + budgetMs });
 
-  return { customers: customerIds.length, jobs, feedDownloadsDeleted, doneJobsDeleted };
+  const lateJobs = await reportLateJobs(now, deps);
+
+  return { customers: customerIds.length, jobs, feedDownloadsDeleted, doneJobsDeleted, lateJobs };
+}
+
+// Counts the jobs that are still waiting and late, and tells the operator if there are any. A failed count is logged
+// and does not fail the run, whose work is done.
+async function reportLateJobs(now: Date, deps: ReconcileDeps): Promise<number | null> {
+  try {
+    const [events, reconciles] = await Promise.all([
+      deps.countPendingJobsBefore('paddle_event', new Date(now.getTime() - LATE_EVENT_HOURS * HOUR_MS)),
+      deps.countPendingJobsBefore('reconcile', new Date(now.getTime() - LATE_RECONCILE_DAYS * DAY_MS)),
+    ]);
+
+    if (events + reconciles > 0) {
+      await deps.alertOperator(
+        'Customer jobs are running late',
+        `After today's reconcile run, ${events} Paddle event(s) have been waiting for more than ${LATE_EVENT_HOURS} ` +
+          `hour and ${reconciles} reconcile(s) for more than ${LATE_RECONCILE_DAYS} days. A waiting event can leave a ` +
+          'buyer without access. See last_error of the pending rows in customer_jobs, and check that something calls ' +
+          '/api/jobs every few minutes (README.md, Configuration).',
+      );
+    }
+    return events + reconciles;
+  } catch (error) {
+    console.error('Reconcile: counting the late jobs failed:', error);
+    return null;
+  }
 }
 
 interface Retention {

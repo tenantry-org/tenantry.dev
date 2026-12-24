@@ -27,6 +27,9 @@ export async function applyPaddleEvent(eventData: EventEntity, deps: BillingDeps
     case EventName.SubscriptionResumed:
     case EventName.SubscriptionTrialing:
       await handleSubscription(eventData.data as unknown as PaddleSubscription, eventData.occurredAt, deps);
+      if (eventData.eventType === EventName.SubscriptionCreated) {
+        await alertSecondSubscription(eventData.data as unknown as PaddleSubscription, deps);
+      }
       break;
     case EventName.CustomerCreated:
     case EventName.CustomerUpdated:
@@ -66,6 +69,25 @@ async function handleSubscription(data: PaddleSubscription, occurredAt: string, 
   }
 
   await syncCustomer(data.customerId, deps);
+}
+
+const RUNNING = ['active', 'trialing', 'past_due'];
+
+// The checkout offers no second subscription to a customer it recognises (checkout/[priceId]/page.tsx), but another
+// email or browser tab gets past it, and the customer then pays twice for what one subscription gives them.
+async function alertSecondSubscription(data: PaddleSubscription, deps: BillingDeps) {
+  const running = (await deps.store.listSubscriptions(data.customerId))
+    .filter((subscription) => subscription.productId === deps.config.paddle.proProductId)
+    .filter((subscription) => RUNNING.includes(subscription.status))
+    .map((subscription) => subscription.subscriptionId);
+  if (running.length < 2 || !running.includes(data.id) || (await deps.store.isTestCustomer(data.customerId))) return;
+
+  await deps.alertOperator(
+    `Customer ${data.customerId} has ${running.length} Pro subscriptions`,
+    `Subscription ${data.id} started for Paddle customer ${data.customerId}, who already has another running one ` +
+      `(${running.join(', ')}). One covers their whole team, so unless they are changing plan, and the other is set to ` +
+      'end, ask them which to keep, then cancel and refund the other in Paddle.',
+  );
 }
 
 /**
