@@ -112,10 +112,10 @@ if (process.env.GITHUB_STEP_SUMMARY && leftOut.length > 0) {
 if (expected.length === 0) {
   console.error(
     FIRST_SOLD_RELEASE === null
-      ? 'docs-versions: no minor version has both a Core and a Pro release the site can publish.'
+      ? 'docs-versions: no minor version has a Core release the site can publish, with a Pro release in it or before it.'
       : `docs-versions: no minor version from ${minorOf(FIRST_SOLD_RELEASE.core)} on ` +
           `(FIRST_SOLD_RELEASE is ${JSON.stringify(FIRST_SOLD_RELEASE)}) ` +
-          'has both a Core and a Pro release the site can publish yet.',
+          'has a Core release the site can publish, with a Pro release in it or before it, yet.',
   );
   process.exit(1);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guideIndex, pageDescription } from './docs-description.mjs';
+import { guideIndex, orderPages, pageDescription } from './docs-description.mjs';
 
 const lines = (text: string) => text.split('\n');
 
@@ -76,6 +76,31 @@ describe('guideIndex', () => {
   });
 
   it('has nothing for a folder without an index', () => {
-    expect(guideIndex('')).toEqual({ order: [], descriptions: new Map() });
+    expect(guideIndex('')).toEqual({ order: [], headings: new Map(), descriptions: new Map() });
+  });
+
+  it('gives the heading above each list to the first guide of the list', () => {
+    expect(Object.fromEntries(guideIndex(readme).headings)).toEqual({
+      'getting-started': 'Foundations',
+      hangfire: 'Background work',
+    });
+  });
+
+  it('orders the sidebar as the index does, under its headings, with unlisted pages and the changelog last', () => {
+    const slugs = ['access-control', 'changelog', 'extra', 'getting-started', 'hangfire', 'index', 'rebus'];
+    expect(orderPages(slugs, guideIndex(readme))).toEqual([
+      'index',
+      '---Foundations---',
+      'getting-started',
+      'access-control',
+      '---Background work---',
+      'hangfire',
+      'rebus',
+      'extra',
+      'changelog',
+    ]);
+    // A heading stays when its first guide has no page, and an index without headings gives none.
+    expect(orderPages(['index', 'rebus'], guideIndex(readme))).toEqual(['index', '---Background work---', 'rebus']);
+    expect(orderPages(['index', 'a', 'b'], guideIndex('1. [B](b.md)\n2. [A](a.md)'))).toEqual(['index', 'b', 'a']);
   });
 });

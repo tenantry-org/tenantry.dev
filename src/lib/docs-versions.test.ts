@@ -3,6 +3,7 @@ import {
   docsVersionOf,
   docsVersionOfPath,
   docsVersions,
+  proDocsBehind,
   publishedSince,
   slugsInVersion,
   slugsOutsidePublishedVersions,
@@ -65,6 +66,12 @@ describe('docs versions', () => {
     expect(slugsOutsidePublishedVersions([])).toBeNull();
     // A docs version is always MAJOR.MINOR, so `v1` is not one.
     expect(slugsOutsidePublishedVersions(['v1', 'core'])).toBeNull();
+  });
+
+  it("says which release Pro's docs are of while Pro is behind Core", () => {
+    const [latest] = docsVersions;
+    expect(proDocsBehind(latest)).toBeNull();
+    expect(proDocsBehind({ ...latest, version: '0.10', core: 'v0.10.0', pro: 'v0.9.3' })).toBe('0.9');
   });
 
   it('says whether the newest docs are of a release or a later one', () => {

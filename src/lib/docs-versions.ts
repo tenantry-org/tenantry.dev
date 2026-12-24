@@ -53,6 +53,15 @@ export function slugsInVersion(slugs: string[], version: DocsVersion): string[] 
 }
 
 /**
+ * The minor Pro's docs are of when Pro has no release yet in the version's own, such as `0.7` in version 0.8, which
+ * Core then has alone; otherwise null.
+ */
+export function proDocsBehind({ version, pro }: DocsVersion): string | null {
+  const minor = pro.slice(1).split('.').slice(0, 2).join('.');
+  return minor === version ? null : minor;
+}
+
+/**
  * Whether the newest docs are of `release` or a later release of the group (`core` or `pro`): copy that describes a
  * feature from the release that adds it follows the release, as the docs do.
  */

@@ -32,10 +32,24 @@ import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { changelogPage } from './docs-changelog.mjs';
-import { guideIndex, pageDescription } from './docs-description.mjs';
-import { brokenDocsLinks, linkApiTypes, relativeLinks, rewriteLinks } from './docs-links.mjs';
-import { basePath, compareMinors, oldestReleaseShown, readVersions, versionProblems } from './docs-versions.mjs';
-import { CHANGELOG_SINCE, docsProblem, fileAt, hasTag, partialClone, REPOSITORIES } from './docs-sources.mjs';
+import { guideIndex, orderPages, pageDescription } from './docs-description.mjs';
+import {
+  brokenDocsLinks,
+  headingIds,
+  linkApiTypes,
+  relativeLinks,
+  retargetLinksToOtherGroup,
+  rewriteLinks,
+} from './docs-links.mjs';
+import {
+  basePath,
+  compareMinors,
+  minorOf,
+  oldestReleaseShown,
+  readVersions,
+  versionProblems,
+} from './docs-versions.mjs';
+import { CHANGELOG_SINCE, docsProblem, fileAt, hasTag, partialClone, REPOSITORIES, tagDate } from './docs-sources.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const siteRoot = resolve(here, '..');
@@ -62,18 +76,6 @@ const groups = [
     repository: REPOSITORIES.pro,
   },
 ];
-
-// The group's index first, then its guides in the order the index lists them (guideIndex), then any page it does not
-// list, alphabetically, and the changelog last. The docs repositories keep one list of their guides, so the sidebar
-// cannot drift from it.
-function orderPages(slugs, guides) {
-  const rank = (slug) => {
-    if (slug === 'index') return -1;
-    if (slug === 'changelog') return guides.length + 1;
-    return guides.includes(slug) ? guides.indexOf(slug) : guides.length;
-  };
-  return [...slugs].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-}
 
 function toFrontmatter(raw, group, source, dir, context, indexDescription) {
   const lines = raw.split('\n');
@@ -103,7 +105,8 @@ function toFrontmatter(raw, group, source, dir, context, indexDescription) {
   const yamlTitle = title.replaceAll('"', String.raw`\"`);
   const yamlDesc = description.replaceAll('"', String.raw`\"`);
 
-  return `---\ntitle: "${yamlTitle}"\ndescription: "${yamlDesc}"\n---\n\n${fixed}`;
+  const released = source?.date ? `lastModified: "${source.date}"\n` : '';
+  return `---\ntitle: "${yamlTitle}"\ndescription: "${yamlDesc}"\n${released}---\n\n${fixed}`;
 }
 
 // Writes one folder's markdown pages as MDX and returns their slugs (README.md becomes the folder's index), each with
@@ -172,15 +175,15 @@ function docsAt(dir, tag) {
 function syncChangelog(source, outDir, group, linkSource, context) {
   const file = join(source, '..', 'CHANGELOG.md');
   if (!existsSync(file)) {
-    if (compareMinors(context.version, CHANGELOG_SINCE[group.name]) < 0) return null;
-    const message = `no CHANGELOG.md for ${context.version} ${group.name}.`;
+    if (compareMinors(linkSource.minor, CHANGELOG_SINCE[group.name]) < 0) return null;
+    const message = `no CHANGELOG.md for ${linkSource.minor} ${group.name}.`;
     if (releaseBuild) fail(message);
     console.warn(`sync-docs: ${message}`);
     return null;
   }
   const page = changelogPage(readFileSync(file, 'utf8'), {
     product: group.title,
-    minor: context.version,
+    minor: linkSource.minor,
     fullChangelog: `${linkSource.repository}/blob/${linkSource.ref}/CHANGELOG.md`,
     // Nothing older than the group's first release sold, nor than the release the docs are of when that is older.
     from: oldestReleaseShown(group.name, context.tags[group.name]),
@@ -212,6 +215,8 @@ rmSync(docsRoot, { recursive: true, force: true });
 mkdirSync(docsRoot, { recursive: true });
 
 const folders = [];
+// The versions whose Core and Pro docs are of different minors, while Pro has not released in Core's.
+const mixed = [];
 for (const [index, entry] of versions.entries()) {
   const latest = index === 0;
   const base = basePath(versions, entry.version);
@@ -224,13 +229,17 @@ for (const [index, entry] of versions.entries()) {
     if (override) {
       if (releaseBuild) fail(`${group.envVar} is set; release builds publish only the pinned releases.`);
       const dir = resolve(override);
-      sources[group.name] = existsSync(dir) ? { dir, ref: 'master' } : { problem: `${dir} does not exist` };
+      sources[group.name] = existsSync(dir)
+        ? { dir, ref: 'master', minor: entry.version }
+        : { problem: `${dir} does not exist` };
       continue;
     }
     const tag = entry[group.name];
     const repository = repositories[group.name];
     const problem = tagProblem(repository, group.name, tag);
-    sources[group.name] = problem ? { problem } : { dir: docsAt(repository, tag), ref: tag };
+    sources[group.name] = problem
+      ? { problem }
+      : { dir: docsAt(repository, tag), ref: tag, minor: minorOf(tag), date: tagDate(repository, tag) };
   }
 
   const missing = groups
@@ -259,20 +268,25 @@ for (const [index, entry] of versions.entries()) {
   }
   for (const name of ambiguous) apiTypes.delete(name);
 
+  const minors = groups.map((group) => sources[group.name].minor);
+  if (new Set(minors).size > 1) {
+    mixed.push({ version: entry.version, minors: groups.map(({ name }, i) => `${name} ${minors[i]}`).join(' and ') });
+  }
+
   const context = { apiTypes, base, version: entry.version, tags: entry };
   const versionDir = join(docsRoot, folder);
 
   for (const group of groups) {
-    const { dir: source, ref } = sources[group.name];
+    const { dir: source, ref, minor, date } = sources[group.name];
     const outDir = join(versionDir, group.name);
-    const linkSource = { repository: group.repository, ref };
+    const linkSource = { repository: group.repository, ref, minor, date };
     mkdirSync(outDir, { recursive: true });
 
     const readme = readdirSync(source).find((file) => file.toLowerCase() === 'readme.md');
     const guides = guideIndex(readme ? readFileSync(join(source, readme), 'utf8') : '');
     const slugs = syncFolder(source, outDir, group, linkSource, '', context, guides.descriptions);
     const changelog = syncChangelog(source, outDir, group, linkSource, context);
-    const pages = orderPages(changelog ? [...slugs, changelog] : slugs, guides.order);
+    const pages = orderPages(changelog ? [...slugs, changelog] : slugs, guides);
 
     // The API reference (docs/api, generated in each repository from its XML documentation comments) is its own
     // section, last in the group, with its pages grouped by namespace.
@@ -336,11 +350,26 @@ writeFileSync(join(docsRoot, 'meta.json'), JSON.stringify({ pages: folders }, nu
 // Every link into the docs must reach a page this sync wrote, and a heading on it: a page renamed or removed in a
 // release would otherwise ship as a 404, and docs are read at release tags, so only a new release could fix it.
 const written = new Map();
+const files = new Map();
 for (const folder of folders) {
   const base = folder === '(latest)' ? '/docs' : `/docs/${folder}`;
   for (const file of readdirSync(join(docsRoot, folder), { recursive: true }).filter((f) => /\.mdx?$/.test(f))) {
     const path = `${base}/${file.replace(/\\/g, '/').replace(/\.mdx?$/, '')}`.replace(/\/index$/, '');
     written.set(path, readFileSync(join(docsRoot, folder, file), 'utf8'));
+    files.set(path, join(docsRoot, folder, file));
+  }
+}
+for (const { version, minors } of mixed) {
+  const base = basePath(versions, version);
+  const ids = new Map([...written].map(([path, markdown]) => [path, headingIds(markdown)]));
+  for (const [path, file] of files) {
+    const group = groups.find(({ name }) => path === `${base}/${name}` || path.startsWith(`${base}/${name}/`));
+    if (!group) continue;
+    const markdown = retargetLinksToOtherGroup(written.get(path), group.name, ids, base);
+    if (markdown === written.get(path)) continue;
+    console.warn(`sync-docs: ${path}: links the ${minors} docs do not have now go to the nearest page.`);
+    written.set(path, markdown);
+    writeFileSync(file, markdown);
   }
 }
 for (const link of brokenDocsLinks(written, '/docs')) brokenLinks.push(`${link} (no such page or heading)`);
