@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function EulaPage() {
   return (
-    <LegalPage title="End User Licence Agreement (Tenantry Pro)" lastUpdated="2026-11-03">
+    <LegalPage title="End User Licence Agreement (Tenantry Pro)" lastUpdated="2026-12-24">
       <p>
         This End User Licence Agreement (&quot;EULA&quot;) is between you (or the entity you represent) and{' '}
         {LegalEntity.name}, {LegalEntity.registration}, whose registered office is at {LegalEntity.address}, the
@@ -20,15 +20,21 @@ export default function EulaPage() {
 
       <h2>1. Licence grant</h2>
       <p>
-        Subject to your compliance with this EULA, Tenantry grants you a non-exclusive, non-transferable licence to
-        install and use the Software in any number of your own applications, in development, testing and production.
-        Your employees, and contractors working for you, may use it on your behalf; one subscription covers all of them.
-        The licence covers:
+        Subject to your compliance with this EULA, Tenantry grants you a non-exclusive licence, which you may transfer
+        only as section 11 provides, to install and use the Software in any number of your own applications, in
+        development, testing and production. Your employees, and contractors working for you, may use it on your behalf;
+        one subscription covers all of them. If you are a company or another organisation, &quot;you&quot; includes the
+        companies you control, for as long as you control them (your &quot;group companies&quot;). The licence covers:
       </p>
       <ul>
         <li>every release of the Software, while your subscription is active (section 2);</li>
         <li>the vested releases (section 2), perpetually, including after your subscription ends.</li>
       </ul>
+      <p>
+        If you build an application for a client, your licence covers your work on it, and section 4 covers the
+        client&apos;s use of it. Whoever develops the application further with the Software, the client or another
+        contractor, needs a licence of their own.
+      </p>
       <p>It ends only as section 8 provides.</p>
 
       <h2 id="vesting">2. Subscriptions and vesting</h2>
@@ -133,7 +139,8 @@ export default function EulaPage() {
       <p>
         If Tenantry fully ceases commercial operations and the package feed goes offline permanently, you may request,
         by email to <a href="mailto:support@tenantry.dev">support@tenantry.dev</a>, copies of the packages of the vested
-        releases, with a copy of the source code of those releases.
+        releases, with a copy of the source code of those releases. You may change and build that source code to keep
+        your applications working, under the terms this EULA sets for the releases themselves.
       </p>
 
       <h2>4. Distribution in your applications</h2>
@@ -177,6 +184,16 @@ export default function EulaPage() {
         licence to every release ends. Your licence key keeps working in either case; that does not extend your licence
         (section 6).
       </p>
+      <p id="wind-down">
+        If your subscription ends while an application of yours is in production with a release that is not vested, you
+        may keep that application in production with that release for as many days as the paid time you have served
+        covers, and for no more than 90 days, counted from the end of the subscription, so that you can replace the
+        Software or subscribe again (the &quot;wind-down&quot;). In the wind-down you may correct and redeploy that
+        application. You may not use the Software in another application, and the package feed does not serve you the
+        release. You have one wind-down, whatever the number of your subscriptions and accounts. You have none if the
+        payment for the subscription&apos;s latest billing period has been returned to you in full, or if your licence
+        ends because you breached this EULA.
+      </p>
       <p>
         Your licence also ends if you materially breach this EULA and do not remedy the breach within 30 days of
         Tenantry&apos;s written notice. When your licence to a release ends, you must stop using that release and remove
@@ -189,6 +206,17 @@ export default function EulaPage() {
         The Software is provided &quot;as is&quot; without warranty. To the maximum extent permitted by law, Tenantry is
         not liable for indirect or consequential damages arising from use of the Software.
       </p>
+      <p>
+        Tenantry&apos;s total liability for everything arising from this EULA, the Software and the Terms of Service,
+        whatever its cause, is limited to what you paid for Tenantry Pro in the 12 months before the event that gave
+        rise to it or, if you paid nothing in them, in the latest 12 months in which you did.
+      </p>
+      <p>
+        Nothing in this EULA limits or excludes liability that the law does not allow to be limited or excluded, such as
+        liability for death or personal injury caused by negligence, or for fraud. If you are a consumer, nothing in
+        this EULA affects your statutory rights, such as those you have when digital content is faulty or not as
+        described.
+      </p>
 
       <h2>10. Releases before 1.0</h2>
       <p>
@@ -197,7 +225,21 @@ export default function EulaPage() {
         planned or on a roadmap are not part of the Software licensed to you until they are released.
       </p>
 
-      <h2>11. Contact</h2>
+      <h2>11. General</h2>
+      <p>
+        This EULA is governed by the laws of England and Wales, excluding its conflict-of-law rules, and the courts of
+        England and Wales have exclusive jurisdiction over disputes about it. If you are a consumer, you keep the
+        protection of the laws of the country you live in that an agreement cannot take away, and you may bring a claim
+        in its courts.
+      </p>
+      <p>Where this EULA and Tenantry&apos;s Terms of Service differ about the Software, this EULA applies.</p>
+      <p>
+        You may transfer your licence only as a whole, to someone who takes over the business that uses the Software, by
+        telling <a href="mailto:legal@tenantry.dev">legal@tenantry.dev</a>. Your paid time and vested releases go with
+        it. Tenantry may transfer this EULA to a company that takes over Tenantry Pro and is bound by it.
+      </p>
+
+      <h2>12. Contact</h2>
       <p>
         Licensing enquiries: <a href="mailto:legal@tenantry.dev">legal@tenantry.dev</a>.
       </p>

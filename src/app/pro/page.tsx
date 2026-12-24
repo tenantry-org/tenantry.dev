@@ -73,7 +73,7 @@ const QUESTIONS = [
   {
     question: 'How does my team install it, locally and in CI?',
     answer:
-      'Create a feed token on your Pro access page and add the package feed to your nuget.config, which reads the token from an environment variable. NuGet then restores Tenantry Pro from the package feed and everything else from nuget.org. Up to 10 feed tokens can exist at once; one per developer machine and CI system lets you revoke each on its own. No GitHub account is needed, and everyone in your company may use Pro. The guide covers CI and Docker builds.',
+      'Create a feed token on your Pro access page and add the package feed to your nuget.config, which reads the token from an environment variable. NuGet then restores Tenantry Pro from the package feed and everything else from nuget.org. Up to 10 feed tokens can exist at once; one per developer machine and CI system lets you revoke each on its own. No GitHub account is needed, and everyone in your company, and in the companies it controls, may use Pro. The guide covers CI and Docker builds.',
     link: { label: 'Installation', href: '/docs/pro/installation' },
   },
   {
@@ -106,7 +106,7 @@ const QUESTIONS = [
   {
     question: 'Can I try Pro before I buy it?',
     answer:
-      'There is no free trial. You may request a full refund within 14 days of your initial purchase, as the refund policy sets out. Pro’s documentation and samples are public, so you can read how it works before you subscribe.',
+      'Yes: your first 30 days work as the trial. Subscribe, use every release in full, and ask for a full refund within 30 days of your first purchase if Pro is not for you. It is offered once to each customer. Pro’s documentation and samples are public, so you can read how it works before you subscribe.',
     link: { label: 'Refund policy', href: '/legal/refunds' },
   },
   {
@@ -136,7 +136,7 @@ const QUESTIONS = [
     question: 'What happens when the subscription ends?',
     // The price cards and the first answer link here.
     id: 'subscription-ends',
-    answer: `After 12 paid months in total, gaps allowed, or a year paid up front, you keep every release published up to your vested-through date, the end of the time you paid for, with its later patches. The package feed keeps serving them and your licence key keeps working; later releases are not licensed to you. With less paid time, your licence to Pro ends with the subscription and you stop using it. Only a refund, credit or chargeback takes kept releases away. If you subscribe again, the paid time you kept still counts. A kept Pro minor stays on the Core minor of the same number (Pro ${latestDocsVersion.version} on Core ${latestDocsVersion.version}.x).`,
+    answer: `After 12 paid months in total, gaps allowed, or a year paid up front, you keep every release published up to your vested-through date, the end of the time you paid for, with its later patches. The package feed keeps serving them and your licence key keeps working; later releases are not licensed to you. With less paid time, your licence to Pro ends with the subscription. An application already in production may keep running, once, for as long as you had paid for, up to 90 days, while you replace Pro. Only a refund, credit or chargeback takes kept releases away. If you subscribe again, the paid time you kept still counts. A kept Pro minor stays on the Core minor of the same number (Pro ${latestDocsVersion.version} on Core ${latestDocsVersion.version}.x).`,
     link: [
       { label: 'EULA', href: VESTING_RULES },
       { label: 'Compatibility', href: '/docs/pro/compatibility#tenantry-core' },

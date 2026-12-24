@@ -78,7 +78,7 @@ export function CheckoutContents({ priceId, userEmail }: Props) {
             <Link className={LINK} href={'/legal/eula'}>
               Tenantry Pro EULA
             </Link>
-            . You can ask for a full refund within 14 days (
+            . You can ask for a full refund within 30 days of your first purchase (
             <Link className={LINK} href={'/legal/refunds'}>
               refund policy
             </Link>

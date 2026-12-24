@@ -59,6 +59,12 @@ export function PriceCards({ option, prices, onLocalise, basePrice, proLink }: P
             priceId={priceId}
             priceSuffix={option.priceSuffix}
           />
+          <p className={'-mt-3 text-sm text-muted-foreground'}>
+            {option.keeps}{' '}
+            <Link href={SUBSCRIPTION_ENDS} className={'text-link hover:underline'}>
+              What you keep
+            </Link>
+          </p>
           {checkoutEnabled ? (
             <Button className={'w-full'} size={'lg'} asChild={true}>
               <Link href={`/checkout/${priceId}`}>Subscribe to Pro</Link>
@@ -73,12 +79,9 @@ export function PriceCards({ option, prices, onLocalise, basePrice, proLink }: P
           )}
           <p className={'-mt-3 text-center text-xs text-muted-foreground'}>
             <Link href={'/legal/refunds'} className={'hover:underline'}>
-              14-day refund
+              30-day refund on your first purchase
             </Link>{' '}
-            · Cancel any time ·{' '}
-            <Link href={SUBSCRIPTION_ENDS} className={'hover:underline'}>
-              Releases published up to the end of your paid time stay licensed after 12 paid months or a paid year
-            </Link>
+            · Cancel any time
           </p>
         </div>
         {proLink && (

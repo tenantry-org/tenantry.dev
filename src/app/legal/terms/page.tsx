@@ -30,7 +30,9 @@ export default function TermsPage() {
       <p>
         Tenantry Pro is billed through our merchant of record, Paddle.com. By subscribing you also agree to
         Paddle&apos;s buyer terms. Subscriptions renew automatically until cancelled. The price and what Pro includes
-        are described on our pricing page and may change on a prospective basis.
+        are described on our pricing page. Either may change for the future only: we email you at least 30 days before a
+        new price applies to your subscription. The <a href="/legal/refunds">refund policy</a> says when a payment is
+        returned.
       </p>
 
       <h2>3. Access provisioning</h2>
@@ -65,6 +67,11 @@ export default function TermsPage() {
         To the maximum extent permitted by law, Tenantry will not be liable for any indirect, incidental, or
         consequential damages, or for any loss of data, revenue, or profits.
       </p>
+      <p>
+        Our total liability for everything arising from these Terms, the Services and the EULA together is limited as
+        the EULA, section 9, sets out. Nothing in these Terms limits or excludes liability that the law does not allow
+        to be limited or excluded, or affects the statutory rights of a consumer.
+      </p>
 
       <h2>7. Termination</h2>
       <p>
@@ -75,7 +82,16 @@ export default function TermsPage() {
       </p>
 
       <h2>8. Governing law</h2>
-      <p>These Terms are governed by the laws of England and Wales, excluding its conflict-of-law rules.</p>
+      <p>
+        These Terms are governed by the laws of England and Wales, excluding its conflict-of-law rules, and the courts
+        of England and Wales have exclusive jurisdiction over disputes about them. If you are a consumer, you keep the
+        protection of the laws of the country you live in that an agreement cannot take away, and you may bring a claim
+        in its courts.
+      </p>
+      <p>
+        Where these Terms and the EULA differ about the Tenantry Pro software, the EULA applies. Paddle&apos;s buyer
+        terms govern the payment itself.
+      </p>
 
       <h2>9. Releases before 1.0</h2>
       <p>

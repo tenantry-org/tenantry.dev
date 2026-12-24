@@ -153,7 +153,7 @@ export function accessRevokedEmail(
     what = `and no releases are vested yet, so the package feed serves you none for now. You have paid for time up to ${longDate(runsTo)}, which brings your paid time to 12 paid months. By that date, the releases published up to it become vested, unless money for that time is returned. Until they do, the releases you downloaded are not licensed for use.`;
   } else {
     what =
-      'and no releases are vested, so the package feed now serves you none, and the releases you downloaded are no longer licensed to you.';
+      'and no releases are vested, so the package feed now serves you none, and the releases you downloaded are no longer licensed to you, except to wind down an application already in production (EULA, section 8).';
   }
   const again = vestedThrough
     ? 'You can resubscribe any time:'

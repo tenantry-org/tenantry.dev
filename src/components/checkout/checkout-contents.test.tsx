@@ -32,7 +32,9 @@ describe('CheckoutContents', () => {
 
     expect(html).toMatch(/Subscribing accepts the <a [^>]*href="\/legal\/terms"/);
     expect(html).toMatch(/href="\/legal\/eula"[^>]*>Tenantry Pro EULA</);
-    expect(html).toMatch(/full refund within 14 days \(<a [^>]*href="\/legal\/refunds"[^>]*>refund policy</);
+    expect(html).toMatch(
+      /full refund within 30 days of your first purchase \(<a [^>]*href="\/legal\/refunds"[^>]*>refund policy</,
+    );
   });
 
   it('states the rule for releases before 1.0 with its earliest date, not a beta label', () => {
