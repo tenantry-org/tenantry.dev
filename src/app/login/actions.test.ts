@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
-import { login } from './actions';
+import { login, signInWithGithub } from './actions';
 
-const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn() }));
+const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), signInWithOAuth: vi.fn() }));
 vi.mock('@/server/db/user-client', () => ({ createUserClient: async () => ({ auth }) }));
 vi.mock('@/server/config/server-config', async () => ({
   serverConfig: (await import('@/test/server-config')).testServerConfig,
@@ -54,5 +54,18 @@ describe('login', () => {
     auth.signInWithPassword.mockResolvedValue({ data: {}, error: new AuthRetryableFetchError('fetch failed', 0) });
     expect(await login(credentials)).toEqual({ error: 'Something went wrong. Please try again.' });
     expect(console.error).toHaveBeenCalledWith('Sign-in failed:', undefined, 'fetch failed');
+  });
+});
+
+describe('signInWithGithub', () => {
+  it("continues to GitHub's page", async () => {
+    auth.signInWithOAuth.mockResolvedValue({ data: { url: 'https://github.com/login' }, error: null });
+    await expect(signInWithGithub()).rejects.toThrow('redirect:https://github.com/login');
+  });
+
+  it('says when it could not start, instead of leaving the button to do nothing', async () => {
+    auth.signInWithOAuth.mockResolvedValue({ data: { url: null }, error: new AuthRetryableFetchError('down', 0) });
+    expect(await signInWithGithub()).toEqual({ error: 'GitHub sign-in could not start. Please try again.' });
+    expect(console.error).toHaveBeenCalledWith('GitHub sign-in failed:', undefined, 'down');
   });
 });

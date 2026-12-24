@@ -41,16 +41,18 @@ export async function login({ email, password, captchaToken }: FormData, next?: 
   redirect(sitePath(next) ?? '/dashboard/pro');
 }
 
-export async function signInWithGithub(next?: string) {
+/** Opens GitHub's sign-in page, which returns to `next`. Returns only when it could not. */
+export async function signInWithGithub(next?: string): Promise<LoginResult> {
   const page = sitePath(next);
   const supabase = await createUserClient();
-  const { data } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'github',
     options: {
       redirectTo: `${serverConfig().siteUrl}/auth/callback${page ? `?next=${encodeURIComponent(page)}` : ''}`,
     },
   });
-  if (data.url) {
-    redirect(data.url);
-  }
+  if (data.url) redirect(data.url);
+
+  console.error('GitHub sign-in failed:', error?.code, error?.message);
+  return { error: 'GitHub sign-in could not start. Please try again.' };
 }
