@@ -139,14 +139,14 @@ jobs:
   deploy:
     name: Migrate the database, then deploy
     # master is production (tenantry.dev, the Supabase project tenantry); staging is the sandbox (sandbox.tenantry.dev,
-    # the project tenantry-sandbox). The order is the cutover's (plans-and-investigations/LAUNCH-SETUP.md, §P): build
+    # the project tenantry-sandbox). The order: build
     # the deployment without making it live, apply the pending migrations and check the migrated project's access
     # boundaries (scripts/test-live-boundaries.sh), then make the deployment live. The migrations drop tables the previous deployment reads, so
     # the previous deployment runs on the new schema only for the moment of the promotion, and the new deployment never
     # runs on the old schema. A failed migration leaves the built deployment unpromoted and the previous one live.
     # Vercel's Git integration does not deploy these branches (vercel.json); this job does, with the CLI.
     #
-    # The secrets are in the environment of each branch, which only that branch may use (README.md, Deploying). Each
+    # The secrets are in the environment of each branch, which only that branch may use (docs/deploying.md). Each
     # goes only to the steps that use it: the job runs the Vercel CLI's own packages.
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'master' && 'production' || 'sandbox' }}
@@ -182,7 +182,7 @@ jobs:
           [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
           [ -n "$SUPABASE_DB_PASSWORD" ] || missing="$missing SUPABASE_DB_PASSWORD_$([ "$GITHUB_REF_NAME" = master ] && echo PRODUCTION || echo SANDBOX)"
           if [ -n "$missing" ]; then
-            echo "::error::Set the secret(s)$missing (README.md, Deploying) before pushing to $GITHUB_REF_NAME; nothing was deployed."
+            echo "::error::Set the secret(s)$missing (docs/deploying.md) before pushing to $GITHUB_REF_NAME; nothing was deployed."
             exit 1
           fi
       # What the site itself runs. audit.yml checks the development tools too; an advisory in one of those does not hold

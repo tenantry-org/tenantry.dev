@@ -11,7 +11,7 @@ import {
   monthsOf,
 } from './entitlement-policy';
 
-// The owner's rule (plans-and-investigations/Tenantry-Licensing-And-Feed-Plan.md, "vesting follows the money kept"):
+// The owner's rule, "vesting follows the money kept":
 // a payment counts for the part of its billing period that the money still kept from it pays for, as things stand
 // now; 12 months of continuous counted time vest, through the end of the counted time already served.
 

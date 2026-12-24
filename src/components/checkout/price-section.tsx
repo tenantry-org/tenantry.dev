@@ -1,3 +1,4 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 import { CheckoutLineItems } from '@/components/checkout/checkout-line-items';
 import { CheckoutPriceContainer } from '@/components/checkout/checkout-price-container';
 import { CheckoutPriceAmount } from '@/components/checkout/checkout-price-amount';

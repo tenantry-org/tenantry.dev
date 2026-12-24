@@ -4,7 +4,7 @@ import { takeUndeliveredAlerts } from '@/server/integrations/email/alerts';
 
 // Runs the due customer jobs: the Paddle events and reconciles whose last attempt failed, or that a run did not reach.
 // Without a caller, a failed event waits for the next webhook or the daily reconcile run, so call it every few minutes,
-// by GET or POST with `Authorization: Bearer <CRON_SECRET>` (README.md, Configuration, says what can). It reads the
+// by GET or POST with `Authorization: Bearer <CRON_SECRET>` (docs/configuration.md, says what can). It reads the
 // request's headers, so it is never prerendered.
 export const maxDuration = 60;
 

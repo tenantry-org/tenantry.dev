@@ -17,7 +17,7 @@ export type SignupResult = { sent: true } | { error: string };
 const MESSAGES: Record<string, string> = {
   over_email_send_rate_limit: 'Too many sign-up emails were requested. Please wait a minute and try again.',
   over_request_rate_limit: 'Too many attempts. Please wait a minute and try again.',
-  // Supabase's own mailer sends only to the project team's addresses; custom SMTP lifts that (LAUNCH-SETUP §3).
+  // Supabase's own mailer sends only to the project team's addresses; custom SMTP lifts that.
   email_address_not_authorized:
     'We could not send a confirmation email to this address. Please try again later, or sign up with GitHub.',
   captcha_failed: 'The check that keeps out scripts did not pass. Please try again.',

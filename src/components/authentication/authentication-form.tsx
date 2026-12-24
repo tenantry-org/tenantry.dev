@@ -1,3 +1,4 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { FORM_ERROR_ID } from '@/components/authentication/form-error';

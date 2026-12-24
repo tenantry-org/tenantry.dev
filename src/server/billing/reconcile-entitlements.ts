@@ -118,7 +118,7 @@ async function reportLateJobs(now: Date, deps: ReconcileDeps): Promise<number | 
         `After today's reconcile run, ${events} Paddle event(s) have been waiting for more than ${LATE_EVENT_HOURS} ` +
           `hour and ${reconciles} reconcile(s) for more than ${LATE_RECONCILE_DAYS} days. A waiting event can leave a ` +
           'buyer without access. See last_error of the pending rows in customer_jobs, and check that something calls ' +
-          '/api/jobs every few minutes (README.md, Configuration).',
+          '/api/jobs every few minutes (docs/configuration.md).',
       );
     }
     return events + reconciles;

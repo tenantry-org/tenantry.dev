@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 // The build warnings analyzers.md lists as warnings by default: Core 0.7.0 adds the analyzers, and 0.8.0 adds TNY1004
 // and widens TNY1002 to any query that reads a tenant-owned entity. Kept behind the gates: a withdrawn release leaves
-// the site (README, Docs pipeline).
+// the site (docs/content.md).
 function buildWarnings(): string {
   if (publishedSince('core', 'v0.8.0')) {
     return ' The build warns about a DbContext registered without UseTenantry() (TNY1004), an entity with a TenantId that is not tenant-owned (TNY1001), a query that ignores the tenant filter (TNY1002), and a tenant read from the request with no access validator (TNY2001).';

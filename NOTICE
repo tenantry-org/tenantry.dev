@@ -1,0 +1,8 @@
+tenantry.dev
+Copyright 2026 olliejm
+
+Portions derived from paddle-nextjs-starter-kit (https://github.com/PaddleHQ/paddle-nextjs-starter-kit),
+Copyright 2024 Paddle.com Market Limited, Apache License 2.0; modified.
+
+The Apache License 2.0 in LICENSE covers this repository's code. It does not cover the Tenantry name and logo, the blog
+posts in content/blog, or the legal pages in src/app/legal, which may not be reused.
