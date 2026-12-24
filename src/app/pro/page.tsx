@@ -78,7 +78,7 @@ const QUESTIONS = [
   },
   {
     question: 'Which versions and databases?',
-    answer: `${DOTNET_SUPPORT}, each with its own EF Core version. Provisioning and migrations on SQL Server, PostgreSQL and MySQL. On MySQL, use Microting’s MIT-licensed fork of the Pomelo provider, or on .NET 10 only, Oracle’s (GPL-2.0 with an exception for open source, so check its licence before shipping it inside a closed-source product). Schema per tenant on SQL Server and PostgreSQL. Jobs and messages with ${PRO_LIBRARIES}. MassTransit 8 is its open-source line; MassTransit 9, which is sold commercially, is not supported.`,
+    answer: `${DOTNET_SUPPORT}, each with its own EF Core version. Provisioning and migrations on SQL Server, PostgreSQL and MySQL. On MySQL, use Microting’s MIT-licensed fork of the Pomelo provider; Oracle’s provider is not supported. Schema per tenant on SQL Server and PostgreSQL. Jobs and messages with ${PRO_LIBRARIES}. MassTransit 8 is its open-source line; MassTransit 9, which is sold commercially, is not supported.`,
     link: { label: 'Compatibility', href: '/docs/pro/compatibility' },
   },
   {
