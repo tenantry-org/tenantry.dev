@@ -7,7 +7,7 @@ name: docs-versions
 # before until Pro has too; a later patch in a minor updates it. A release whose docs lack their folder or
 # changelog section is left out, with a warning. Scheduled hourly, but GitHub drops many scheduled runs, so a release
 # can wait several hours for one; run it by hand (gh workflow run docs-versions.yml) to publish a release at once.
-# The test workflow deploys the commit once its checks pass on it (its deploy job; README.md, Docs pipeline).
+# The test workflow deploys the commit once its checks pass on it (its deploy job; docs/content.md).
 on:
   schedule:
     - cron: '23 * * * *'

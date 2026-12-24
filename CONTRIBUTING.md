@@ -1,4 +1,4 @@
-# Contributing to tenantry-site
+# Contributing to tenantry.dev
 
 To report a problem or request a feature, open an issue.
 
@@ -10,8 +10,9 @@ pnpm dev          # runs sync:docs, then next dev
 pnpm test         # lint + Prettier + tsc + Vitest; must pass before you push
 ```
 
-See the [README](README.md) for environment setup (copy `.env.example` to `.env.local`) and the
-docs pipeline.
+See [Configuration](docs/configuration.md) for the environment (copy `.env.example` to `.env.local`),
+[Developing](docs/developing.md) for the local Supabase stack, and [Docs and blog](docs/content.md) for the docs
+pipeline.
 
 ## Pull requests
 

@@ -4,7 +4,7 @@ import { checkRateLimit } from '@vercel/firewall';
 /**
  * The package feed's rate limit: every feed request is counted against the client's IP address by a Vercel Firewall
  * rule whose rate limit ID is FEED_RATE_LIMIT_ID. The rule (its window, limit and action) is set in the Vercel
- * dashboard; LAUNCH-SETUP.md, Package feed, says how. The check runs before the feed looks a token up, so guessing
+ * dashboard. The check runs before the feed looks a token up, so guessing
  * tokens is limited as well as restoring with a shared one.
  *
  * It fails open: a deployment without the rule, `next dev`, or a firewall that cannot be reached lets the request

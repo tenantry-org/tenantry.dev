@@ -6,7 +6,8 @@
 requests.**
 
 Instead, report them privately via GitHub's **[Private Vulnerability Reporting](https://github.com/tenantry-org/tenantry.dev/security/advisories/new)**
-(Security → Advisories → "Report a vulnerability"). This keeps the details confidential until a
+(Security → Advisories → "Report a vulnerability"), or by email to **support@tenantry.dev** if that page is not
+available to you. This keeps the details confidential until a
 fix is available.
 
 Please include:

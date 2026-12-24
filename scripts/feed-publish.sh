@@ -5,7 +5,7 @@
 #   FEED_PUBLISH_KEY=... scripts/feed-publish.sh list <site>            list the releases and packages the feed holds
 #
 # <site> is the deployment's origin, such as https://sandbox.tenantry.dev. The key is read from FEED_PUBLISH_KEY and
-# never put on a command line. README.md (Package feed: publishing) gives the endpoint's contract.
+# never put on a command line. docs/package-feed.md gives the endpoint's contract.
 #
 # push sends the packages oldest version first, in SemVer's order (a release candidate X.Y.Z-rc.N before X.Y.Z), so a
 # release's X.Y.0 is recorded before its patches, and a candidate before its release. For each

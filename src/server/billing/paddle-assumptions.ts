@@ -2,8 +2,7 @@ import 'server-only';
 
 /**
  * What the entitlement rules assume about Paddle that its documentation does not confirm. Each assumption is here and
- * nowhere else, so a sandbox probe that disproves one changes one place. The plan lists them in section 7.4
- * (plans-and-investigations/Tenantry-Licensing-And-Feed-Plan.md).
+ * nowhere else, so a sandbox probe that disproves one changes one place.
  *
  * Not here, because no code depends on it: whether the sandbox lets a subscription's next billing date be brought
  * forward to rehearse a year of renewals. That only decides how the rehearsals are run.
@@ -37,7 +36,7 @@ export function isAnnualTerm(billingInterval: string, billingFrequency: number):
  * between monthly and annual at once. Neither is confirmed either way. The rules cope with both: a pause keeps the
  * paid time already paid for (entitlement-policy.ts counts a payment kept in full for its whole period), and resuming
  * starts a new period; an immediate change from annual to monthly credits the unserved part of the annual term, and a
- * credit is money returned like a refund. The portal options should still be switched off (LAUNCH-SETUP.md).
+ * credit is money returned like a refund. The portal options should still be switched off.
  */
 
 /** When a cancelled or paused subscription ended, from its Paddle status and timestamps; null while it runs. */

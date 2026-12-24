@@ -187,7 +187,7 @@ verify_enabled = true
 
 # Signing in with GitHub. Locally it needs a GitHub OAuth app whose
 # callback URL is http://127.0.0.1:54321/auth/v1/callback; the CLI reads its id and secret from the environment or
-# .env.local (see the README).
+# .env.local (see docs/developing.md).
 [auth.external.github]
 enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID)"

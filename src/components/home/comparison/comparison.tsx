@@ -12,7 +12,7 @@ const PROJECTS = ['Your own query filters', 'Finbuckle.MultiTenant', 'ABP', 'Ten
 
 // The rules analyzers.md lists as warnings by default, worded as in features.tsx: Core 0.8.0 adds TNY1004 and widens
 // TNY1002 to any query that reads a tenant-owned entity. Kept behind the gate: a withdrawn release leaves the site
-// (README, Docs pipeline).
+// (docs/content.md).
 function buildWarnings(): string {
   return publishedSince('core', 'v0.8.0')
     ? 'Build warnings for a DbContext registered without UseTenantry(), an entity with a TenantId that is not tenant-owned, a query that ignores the tenant filter, and a tenant read from the request with no access validator'

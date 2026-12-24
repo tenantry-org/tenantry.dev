@@ -1,3 +1,4 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 'use client';
 
 import { PriceSection } from '@/components/checkout/price-section';

@@ -23,8 +23,7 @@ import { isAnnualTerm, REVERSAL_RECORD_WINDOW_MS } from '@/server/billing/paddle
  * - What they own for good, and how far they are towards owning more (`computeEntitlement`). After a lapse they may use
  *   the releases their vested-through date covers (`mayUseRelease`).
  *
- * Vesting follows the money kept, and paid time adds up (the owner's decisions of 4 and 5 October 2026,
- * plans-and-investigations/Tenantry-Licensing-And-Feed-Plan.md section 2):
+ * Vesting follows the money kept, and paid time adds up (the owner's decisions of 4 and 5 October 2026):
  *
  * - A billing period is a payment at one of the offer prices together with the payments of the same subscription,
  *   billed at the same interval, whose periods overlap its period, such as a prorated charge (`billingPeriods`):
