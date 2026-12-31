@@ -46,4 +46,16 @@ describe('the auth callback', () => {
     const response = await callback('code=c&next=/dashboard/pro');
     expect(response.headers.get('location')).toBe('https://tenantry.dev/login?error=link');
   });
+
+  it.each([
+    ['a new account', '/set-password?next=%2Fcheckout%2Fpri_1', '/forgot-password?signup=1'],
+    ['a password reset', '/reset-password', '/forgot-password?expired=1'],
+  ])(
+    'sends a link for %s that cannot sign in to ask for another, as there is no password to log in with',
+    async (_, next, to) => {
+      auth.exchangeCodeForSession.mockResolvedValue({ error: { message: 'expired' } });
+      const response = await callback(`code=c&next=${encodeURIComponent(next)}`);
+      expect(response.headers.get('location')).toBe(`https://tenantry.dev${to}`);
+    },
+  );
 });

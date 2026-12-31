@@ -110,7 +110,7 @@ jobs:
       - run: bash scripts/test-migrations.sh
 
   feed:
-    name: Package feed end to end
+    name: Package feed and sign-up end to end
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -135,6 +135,12 @@ jobs:
           eval "$(supabase status -o env)"
           FEED_E2E_SUPABASE_URL="$API_URL" FEED_E2E_ANON_KEY="$ANON_KEY" FEED_E2E_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
             pnpm test:feed-e2e
+      # A password set before an address was confirmed opens nothing once it is, through Supabase Auth itself.
+      - name: Run the sign-up's end-to-end test
+        run: |
+          eval "$(supabase status -o env)"
+          API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" MAILPIT_URL="$MAILPIT_URL" \
+            node scripts/sign-up-e2e.mjs
 
   deploy:
     name: Migrate the database, then deploy

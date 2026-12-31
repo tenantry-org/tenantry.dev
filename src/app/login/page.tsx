@@ -6,7 +6,7 @@ import { GhLoginButton } from '@/components/authentication/gh-login-button';
 import { sitePath } from '@/lib/site-path';
 
 const NOTICES: Record<string, string> = {
-  link: 'That link could not sign you in here. If you were confirming your email, it is confirmed: log in below.',
+  link: 'That link could not sign you in here. Log in below.',
 };
 
 interface Props {

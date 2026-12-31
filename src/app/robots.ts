@@ -13,6 +13,7 @@ const PRIVATE = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/set-password',
   '/error',
 ];
 

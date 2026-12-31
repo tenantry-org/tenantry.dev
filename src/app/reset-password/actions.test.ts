@@ -23,6 +23,11 @@ describe('setNewPassword', () => {
     expect(auth.updateUser).toHaveBeenCalledWith({ password: 'a-new-password' });
   });
 
+  it('continues to the page asked for, when it is on the site', async () => {
+    await expect(setNewPassword('a-new-password', '/checkout/pri_1')).rejects.toThrow('redirect:/checkout/pri_1');
+    await expect(setNewPassword('a-new-password', '//evil.example')).rejects.toThrow('redirect:/dashboard/pro');
+  });
+
   it('sends a customer with no session to request a new link, changing nothing', async () => {
     auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
     await expect(setNewPassword('a-new-password')).rejects.toThrow('redirect:/forgot-password?expired=1');

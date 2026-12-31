@@ -15,26 +15,35 @@ beforeEach(() => {
 });
 
 describe('signup', () => {
-  it('sends a confirmation link that continues to the page asked for, with the Turnstile token', async () => {
-    expect(
-      await signup({ email: 'me@example.com', password: 'secret-pw', captchaToken: 'turnstile' }, '/checkout/pri_1'),
-    ).toEqual({ sent: true });
+  it('sends a confirmation link that continues, by way of choosing a password, to the page asked for, with the Turnstile token', async () => {
+    expect(await signup({ email: 'me@example.com', captchaToken: 'turnstile' }, '/checkout/pri_1')).toEqual({
+      sent: true,
+    });
     expect(auth.signUp).toHaveBeenCalledWith({
       email: 'me@example.com',
-      password: 'secret-pw',
+      password: expect.any(String),
       options: {
-        emailRedirectTo: 'https://sandbox.example.com/auth/callback?next=%2Fcheckout%2Fpri_1',
+        emailRedirectTo:
+          'https://sandbox.example.com/auth/callback?next=%2Fset-password%3Fnext%3D%252Fcheckout%252Fpri_1',
         captchaToken: 'turnstile',
       },
     });
   });
 
   it('sends no token when the site has no Turnstile site key', async () => {
-    await signup({ email: 'me@example.com', password: 'secret-pw' });
+    await signup({ email: 'me@example.com' });
     expect(auth.signUp.mock.calls[0][0].options).toEqual({
-      emailRedirectTo: 'https://sandbox.example.com/auth/callback?next=%2Fdashboard%2Fpro',
+      emailRedirectTo: 'https://sandbox.example.com/auth/callback?next=%2Fset-password%3Fnext%3D%252Fdashboard%252Fpro',
       captchaToken: undefined,
     });
+  });
+
+  it('gives Supabase a password nobody knows, another for each account', async () => {
+    await signup({ email: 'me@example.com' });
+    await signup({ email: 'me@example.com' });
+    const [first, second] = auth.signUp.mock.calls.map(([options]) => options.password);
+    expect(first).toMatch(/^.{43}aA1!$/);
+    expect(second).not.toBe(first);
   });
 
   it.each([
@@ -43,14 +52,14 @@ describe('signup', () => {
     ['over_email_send_rate_limit', 'Too many sign-up emails'],
   ])('explains %s', async (code, message) => {
     auth.signUp.mockResolvedValue({ data: null, error: { code, message: 'x' } });
-    expect(await signup({ email: 'me@example.com', password: 'secret-pw' })).toEqual({
+    expect(await signup({ email: 'me@example.com' })).toEqual({
       error: expect.stringContaining(message),
     });
   });
 
   it('answers anything else with the generic message', async () => {
     auth.signUp.mockResolvedValue({ data: null, error: { code: 'unexpected_failure', message: 'x' } });
-    expect(await signup({ email: 'me@example.com', password: 'secret-pw' })).toEqual({
+    expect(await signup({ email: 'me@example.com' })).toEqual({
       error: 'Something went wrong. Please try again.',
     });
   });

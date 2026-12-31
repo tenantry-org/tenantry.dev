@@ -265,11 +265,16 @@ customer_of() { echo "ctm_e2e_${1}_$run_id"; }
 email_of() { echo "$(customer_of "$1")@example.com"; }
 
 # signup NAME ACCESS: a confirmed login, its customer and their recorded access.
-signup() {
-  curl -sS --fail-with-body -X POST "$FEED_E2E_SUPABASE_URL/auth/v1/admin/users" \
+admin_users() { # METHOD PATH BODY
+  curl -sS --fail-with-body -X "$1" "$FEED_E2E_SUPABASE_URL/auth/v1/admin/users$2" \
     -H "apikey: $FEED_E2E_SERVICE_ROLE_KEY" -H "Authorization: Bearer $FEED_E2E_SERVICE_ROLE_KEY" \
-    -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$(email_of "$1")\",\"password\":\"$password\",\"email_confirm\":true}" >/dev/null
+    -H 'Content-Type: application/json' -d "$3"
+}
+signup() {
+  local id
+  id="$(admin_users POST '' "{\"email\":\"$(email_of "$1")\",\"email_confirm\":true}" | jq -r .id)"
+  # After it is confirmed: confirming an address drops the password set before.
+  admin_users PUT "/$id" "{\"password\":\"$password\"}" >/dev/null
   rest customers "{\"customer_id\":\"$(customer_of "$1")\",\"email\":\"$(email_of "$1")\"}"
   rest active_subscriptions "{\"customer_id\":\"$(customer_of "$1")\",\"access_status\":\"$2\"}"
 }

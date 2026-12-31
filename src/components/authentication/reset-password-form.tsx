@@ -7,7 +7,13 @@ import { Label } from '@/components/ui/label';
 import { FORM_ERROR_ID, FormError } from '@/components/authentication/form-error';
 import { setNewPassword } from '@/app/reset-password/actions';
 
-export function ResetPasswordForm() {
+interface Props {
+  title?: string;
+  /** The page to continue to, such as the checkout. */
+  next?: string;
+}
+
+export function ResetPasswordForm({ title = 'Choose a new password', next }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -21,18 +27,18 @@ export function ResetPasswordForm() {
       return;
     }
     startTransition(async () => {
-      // On success the action redirects to the dashboard.
-      const result = await setNewPassword(password);
+      // On success the action redirects.
+      const result = await setNewPassword(password, next);
       if (result?.error) setError(result.error);
     });
   }
 
   return (
     <form onSubmit={handleSubmit} className={'flex flex-col gap-5'}>
-      <h1 className={'text-2xl font-semibold tracking-tight'}>Choose a new password</h1>
+      <h1 className={'text-2xl font-semibold tracking-tight'}>{title}</h1>
       <div className={'grid w-full items-center gap-1.5'}>
         <Label className={'leading-5'} htmlFor={'password'}>
-          New password
+          Password
         </Label>
         <Input
           type={'password'}
@@ -47,7 +53,7 @@ export function ResetPasswordForm() {
       </div>
       <div className={'grid w-full items-center gap-1.5'}>
         <Label className={'leading-5'} htmlFor={'confirmation'}>
-          Confirm new password
+          Confirm password
         </Label>
         <Input
           type={'password'}
