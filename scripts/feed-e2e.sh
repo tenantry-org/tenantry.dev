@@ -132,7 +132,7 @@ echo "Starting the site on $site"
     CRON_SECRET=e2e \
     LICENCE_SIGNING_PRIVATE_KEY="$(cat "$work/licence.pem")" \
     FEED_PUBLISH_KEY_SHA256="$(sha256_hex "$publish_key")" \
-    npx next dev --port "$port" --hostname 127.0.0.1 >"$work/site.log" 2>&1
+    node_modules/.bin/next dev --port "$port" --hostname 127.0.0.1 >"$work/site.log" 2>&1
 ) &
 server_pid=$!
 
@@ -409,6 +409,11 @@ if output="$(restore "$dir" --locked-mode)"; then
 else
   fail 'a locked-mode restore downloads it again, through the redirect' "$output"
 fi
+# The search NuGet's own clients use, such as Visual Studio's package manager.
+found="$(NUGET_HTTP_CACHE_PATH="$dir/http-cache" dotnet package search "$probe_id" --source TenantryPro --format json \
+  --configfile "$dir/nuget.config" 2>&1)" || true
+check 'an active customer finds the package with dotnet package search' \
+  '[[ "$(jq -r ".searchResult[].packages[].id" <<<"$found" 2>/dev/null)" == *"$probe_id"* ]]' "$found"
 active_token_id="$(rest_get feed_tokens "customer_id=eq.$(customer_of active)&name=eq.CI&select=id" | jq -r '.[0].id')"
 downloads="$(rest_get feed_downloads "token_id=eq.$active_token_id&version=eq.$v_next&select=lower_id")"
 check 'each download is recorded with its token and version' \

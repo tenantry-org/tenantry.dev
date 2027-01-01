@@ -33,7 +33,7 @@ const serviceRoleClient = {
 
 // The server code is in layers, and imports point only down this list: feed (the package feed) → billing (the rules
 // and services) → jobs (the customer jobs' worker) → integrations (Paddle, email, licence signing)
-// and db (the Supabase clients and the modules that query the database) → config. src/lib holds isomorphic helpers and imports
+// → db (the Supabase clients and the modules that query the database) → config. src/lib holds isomorphic helpers and imports
 // no server code. The patterns match both the alias and relative paths (`@/server/billing/…`, `../billing/…`).
 const below = (layer, ...higher) => ({
   regex: `^(@/server/|(\\.\\./)+(server/)?)(${higher.join('|')})(/|$)`,
@@ -75,7 +75,7 @@ const eslintConfig = [
   importRules(['src/server/jobs/**/*.{ts,tsx}'], [serviceRoleClient, below('jobs', 'feed', 'billing')]),
   importRules(
     ['src/server/integrations/**/*.{ts,tsx}'],
-    [serviceRoleClient, below('integrations', 'feed', 'billing', 'jobs', 'db')],
+    [serviceRoleClient, below('integrations', 'feed', 'billing', 'jobs')],
   ),
   importRules(
     ['src/server/config/**/*.{ts,tsx}'],

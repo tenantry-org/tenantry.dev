@@ -219,6 +219,7 @@ export const memory = {
           action: adjustment.action,
           type: adjustment.type,
           status: adjustment.status,
+          amount: adjustment.amount,
         }));
     },
 

@@ -4,6 +4,7 @@ import { issueLicence, type LicenceClaims } from '@/server/integrations/licensin
 import { type EmailMessage, sendEmail } from '@/server/integrations/email/send';
 import { alertOperator } from '@/server/integrations/email/alerts';
 import { cancelSubscriptionNow } from '@/server/integrations/paddle/cancel-subscription';
+import { getCustomer, type PaddleCustomer } from '@/server/integrations/paddle/get-customer';
 import { getSubscription, type PaddleSubscription } from '@/server/integrations/paddle/get-subscription';
 import { listCompletedTransactions, type PaddleTransaction } from '@/server/integrations/paddle/list-transactions';
 import { listAdjustments, type PaddleAdjustment } from '@/server/integrations/paddle/list-adjustments';
@@ -28,6 +29,8 @@ export interface BillingDeps {
   /** Never throws (alerts.ts). */
   alertOperator: (subject: string, detail: string) => Promise<void>;
   cancelSubscriptionNow: (subscriptionId: string) => Promise<boolean>;
+  /** The customer as Paddle holds it now, from Paddle's API. */
+  getCustomer: (customerId: string) => Promise<PaddleCustomer>;
   /** The subscription as Paddle holds it now, from Paddle's API. */
   getSubscription: (subscriptionId: string) => Promise<PaddleSubscription>;
   /** The completed transactions of these subscriptions billed since the date, from Paddle's API. */
@@ -46,6 +49,7 @@ export const defaultBillingDeps: BillingDeps = {
   sendEmail,
   alertOperator,
   cancelSubscriptionNow,
+  getCustomer: (customerId) => getCustomer(customerId),
   getSubscription: (subscriptionId) => getSubscription(subscriptionId),
   listCompletedTransactions: (subscriptionIds, billedSince) => listCompletedTransactions(subscriptionIds, billedSince),
   listAdjustments: (subscriptionIds) => listAdjustments(subscriptionIds),

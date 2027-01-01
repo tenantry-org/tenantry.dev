@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VESTED_RELEASES } from '@/constants/vesting';
 import { testServerConfig } from '@/test/server-config';
-import { alertOperator, takeUndeliveredAlerts } from './alerts';
+import { alertOperator, resendAlerts } from './alerts';
 import { resendRequest, sendEmail } from './send';
 import {
   accessRevokedEmail,
@@ -81,7 +81,7 @@ describe('email templates', () => {
   });
 
   it("accessRevokedEmail targets the customer, mentions ending, and links this environment's pricing", () => {
-    const msg = accessRevokedEmail('cust@example.com', null, null, SITE);
+    const msg = accessRevokedEmail('cust@example.com', null, null, false, SITE);
 
     expect(msg.to).toBe('cust@example.com');
     expect(msg.html).toMatch(/ended|removed/i);
@@ -98,7 +98,7 @@ describe('email templates', () => {
     );
     for (const msg of [
       vestingConfirmedEmail('cust@example.com', date, false, SITE),
-      accessRevokedEmail('cust@example.com', date, null, SITE),
+      accessRevokedEmail('cust@example.com', date, null, false, SITE),
       withdrawn,
     ]) {
       expect(msg.html).toContain(VESTED_RELEASES);
@@ -107,47 +107,77 @@ describe('email templates', () => {
   });
 
   it('tells a vested customer their date, and only an unvested one that their paid months still count', () => {
-    const vested = accessRevokedEmail('cust@example.com', new Date('2027-01-01T00:00:00Z'), null, SITE).html;
+    const vested = accessRevokedEmail('cust@example.com', new Date('2027-01-01T00:00:00Z'), null, false, SITE).html;
     expect(vested).toContain('Your vested-through date is 1 January 2027.');
     expect(vested).not.toContain('still count');
 
-    const unvested = accessRevokedEmail('cust@example.com', null, null, SITE).html;
+    const unvested = accessRevokedEmail('cust@example.com', null, null, false, SITE).html;
     expect(unvested).toContain('no releases are vested, so the package feed now serves you none');
     expect(unvested).toContain('the paid months you have kept still count towards 12');
   });
 
   it('says the vested-through date moves on, or vesting comes, while paid time is still being served', () => {
     const runsTo = new Date('2027-03-01T00:00:00Z');
-    const vested = accessRevokedEmail('cust@example.com', new Date('2027-02-10T00:00:00Z'), runsTo, SITE).html;
+    const vested = accessRevokedEmail('cust@example.com', new Date('2027-02-10T00:00:00Z'), runsTo, false, SITE).html;
     expect(vested).toContain(
       'Your vested-through date is 10 February 2027, and it moves on to 1 March 2027 as the time you have paid for is served.',
     );
 
-    const unvested = accessRevokedEmail('cust@example.com', null, runsTo, SITE).html;
+    const unvested = accessRevokedEmail('cust@example.com', null, runsTo, false, SITE).html;
     expect(unvested).toContain('no releases are vested yet, so the package feed serves you none for now');
     expect(unvested).toContain(
       'You have paid for time up to 1 March 2027, which brings your paid time to 12 paid months. By that date, the releases published up to it become vested',
     );
     expect(unvested).not.toContain(' if it brings');
-    expect(unvested).toContain('Until they do, the releases you downloaded are not licensed for use.');
+    expect(unvested).toContain('Until they do, the releases you downloaded are not licensed for use, except to');
 
     // An annual term already vested to the end of the time paid for names that date.
-    const term = accessRevokedEmail('cust@example.com', runsTo, runsTo, SITE).html;
+    const term = accessRevokedEmail('cust@example.com', runsTo, runsTo, false, SITE).html;
     expect(term).toContain('Your vested-through date is 1 March 2027.');
     expect(term).not.toContain('moves on');
+  });
+
+  it('offers a wind-down while nothing is vested, but not once the latest payment has been returned', () => {
+    const runsTo = new Date('2027-08-31T00:00:00Z');
+
+    for (const date of [null, runsTo]) {
+      const ended = accessRevokedEmail('cust@example.com', null, date, false, SITE).html;
+      const returned = accessRevokedEmail('cust@example.com', null, date, true, SITE).html;
+      expect(ended).toContain('except to wind down an application already in production');
+      expect(returned).not.toContain('wind down');
+      expect(returned).toContain('remove it from your applications');
+    }
   });
 
   it('promises only the package feed, not repository access', () => {
     // A subscription gives access to the private package feed only; neither email may claim more.
     for (const msg of [
       welcomeProEmail('cust@example.com', SITE),
-      accessRevokedEmail('cust@example.com', null, null, SITE),
+      accessRevokedEmail('cust@example.com', null, null, false, SITE),
     ]) {
       expect(msg.html).toContain('package feed');
       expect(msg.html).not.toMatch(/repositor|source code/i);
     }
   });
 });
+
+// The stored alerts (operator_alerts), as src/server/db/operator-alerts.ts keeps them.
+const stored = vi.hoisted(() => [] as { id: number; subject: string; detail: string; createdAt: Date }[]);
+const recordUnsentAlert = vi.hoisted(() =>
+  vi.fn(async (subject: string, detail: string) => {
+    stored.push({ id: stored.length + 1, subject, detail, createdAt: new Date('2027-01-01T00:00:00Z') });
+  }),
+);
+vi.mock('@/server/db/operator-alerts', () => ({
+  recordUnsentAlert,
+  listUnsentAlerts: async (limit: number) => stored.slice(0, limit),
+  deleteUnsentAlert: async (id: number) => {
+    stored.splice(
+      stored.findIndex((alert) => alert.id === id),
+      1,
+    );
+  },
+}));
 
 describe('alertOperator', () => {
   const resend = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
@@ -183,18 +213,38 @@ describe('alertOperator', () => {
     ]);
   });
 
-  it('counts the alerts it could not email, until they are taken', async () => {
+  it('stores an alert it cannot email, and sends it on a later run, from any instance', async () => {
     stubResend();
     const config = testServerConfig({ alertEmail: 'ops@example.com' });
 
     await alertOperator('Sent', 'detail', config);
-    expect(takeUndeliveredAlerts()).toBe(0);
+    await expect(resendAlerts(config)).resolves.toBe(0);
     resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
     await alertOperator('Not sent', 'detail', config);
     await alertOperator('No provider', 'detail', testServerConfig({ alertEmail: 'ops@example.com', email: null }));
+    expect(stored.map((alert) => alert.subject)).toEqual(['Not sent']);
 
-    expect(takeUndeliveredAlerts()).toBe(1);
-    expect(takeUndeliveredAlerts()).toBe(0);
+    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
+    await expect(resendAlerts(config)).resolves.toBe(1);
+    await expect(resendAlerts(config)).resolves.toBe(0);
+
+    expect(stored).toEqual([]);
+    expect(sent().at(-1)).toMatchObject({
+      subject: '[Tenantry alert] Not sent',
+      html: expect.stringContaining('First sent at 2027-01-01T00:00:00.000Z'),
+    });
+  });
+
+  it('counts an alert it can neither email nor store, once', async () => {
+    stubResend();
+    const config = testServerConfig({ alertEmail: 'ops@example.com' });
+    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
+    recordUnsentAlert.mockRejectedValueOnce(new Error('database unreachable'));
+
+    await alertOperator('Lost', 'detail', config);
+
+    await expect(resendAlerts(config)).resolves.toBe(1);
+    await expect(resendAlerts(config)).resolves.toBe(0);
   });
 
   it('only logs the alert when ALERT_EMAIL is not set', async () => {

@@ -76,8 +76,9 @@ export async function HeroSection() {
           </h1>
           <p className={'mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground'}>
             Call options.UseTenantry() on the DbContext you already have, with no base class. Queries on tenant-owned
-            entities return only the current tenant’s rows, and saves cannot change another tenant’s rows. With no
-            tenant, those queries return nothing and, by default, saves of those entities are refused.
+            entities return only the current tenant’s rows, and every update and delete checks the tenant stored in the
+            row, so one aimed at another tenant’s row changes nothing and throws. With no tenant, those queries return
+            nothing and, by default, saves of those entities are refused.
           </p>
           <div className={'mt-8 flex flex-wrap items-center gap-3'}>
             <Button asChild size={'lg'}>

@@ -91,7 +91,11 @@ export function serviceIndex(base: string) {
       resource(`${base}/flat/`, 'PackageBaseAddress/3.0.0', 'Package versions and content'),
       resource(`${base}/registration/`, 'RegistrationsBaseUrl', 'Package metadata'),
       resource(`${base}/registration/`, 'RegistrationsBaseUrl/3.6.0', 'Package metadata'),
+      // `dotnet package search` and the clients that share its code look for 3.0.0-beta only; 3.0.0-rc is what nuget.org
+      // lists beside it.
       resource(`${base}/query`, 'SearchQueryService', 'Search'),
+      resource(`${base}/query`, 'SearchQueryService/3.0.0-beta', 'Search'),
+      resource(`${base}/query`, 'SearchQueryService/3.0.0-rc', 'Search'),
       resource(`${base}/query`, 'SearchQueryService/3.5.0', 'Search'),
       resource(`${base}/package`, 'PackagePublish/2.0.0', 'Publishing, for the release workflow only'),
     ],

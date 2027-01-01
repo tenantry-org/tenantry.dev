@@ -246,6 +246,7 @@ describe('the payment ledger', () => {
           action: 'refund',
           type: 'full',
           status: 'approved',
+          subtotal: 3900,
         },
       ],
     };
@@ -259,6 +260,7 @@ describe('the payment ledger', () => {
         action: 'refund',
         type: 'full',
         status: 'approved',
+        amount: 3900,
       },
     ]);
     expect(state.calls).toContainEqual({

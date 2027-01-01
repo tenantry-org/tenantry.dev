@@ -1,8 +1,8 @@
 import 'server-only';
 import { CustomerCreatedEvent, CustomerUpdatedEvent, EventEntity, EventName } from '@paddle/paddle-node-sdk';
 import { syncCustomer } from '@/server/billing/customer-access';
-import { latestBillingPeriods } from '@/server/billing/entitlement-policy';
-import { adjustmentAmount } from '@/server/billing/paddle-assumptions';
+import { latestBillingPeriods, NOTHING_KEPT } from '@/server/billing/entitlement-policy';
+import { adjustmentAmount, isAnnualTerm } from '@/server/billing/paddle-assumptions';
 import type { PaddleTransaction } from '@/server/integrations/paddle/list-transactions';
 import type { PaddleAdjustment } from '@/server/integrations/paddle/list-adjustments';
 import type { PaddleSubscription } from '@/server/integrations/paddle/get-subscription';
@@ -50,8 +50,8 @@ export async function applyPaddleEvent(eventData: EventEntity, deps: BillingDeps
 
 // Records the subscription as its event describes it, then brings the customer in line (syncCustomer): their access
 // follows all their subscriptions, and a subscription that ends ends its paid period. Changes nothing if a newer event
-// for this subscription has already been applied (Paddle does not guarantee delivery order). Recording throws a
-// foreign-key error if the customer has not been recorded yet, so the worker retries once customer.created arrives.
+// for this subscription has already been applied (Paddle does not guarantee delivery order). A customer not recorded yet
+// is read from Paddle first (ensureCustomer).
 async function handleSubscription(data: PaddleSubscription, occurredAt: string, deps: BillingDeps) {
   const applied = await recordSubscription(data, occurredAt, deps);
 
@@ -100,6 +100,8 @@ export async function recordSubscription(
   occurredAt: string,
   deps: BillingDeps = defaultBillingDeps,
 ): Promise<boolean> {
+  await ensureCustomer(data.customerId, deps);
+
   return deps.store.recordSubscriptionEvent({
     subscriptionId: data.id,
     customerId: data.customerId,
@@ -116,8 +118,7 @@ export async function recordSubscription(
 
 /**
  * A completed transaction: recorded in the payment ledger if it pays a billing period of a Pro subscription
- * (recordCompletedTransaction), then the customer is brought in line (syncCustomer). Throws a foreign-key error,
- * retried, if the customer is not recorded yet.
+ * (recordCompletedTransaction), then the customer is brought in line (syncCustomer).
  */
 async function handleTransactionCompleted(data: PaddleTransaction, occurredAt: string, deps: BillingDeps) {
   if (!(await recordCompletedTransaction(data, occurredAt, deps))) return;
@@ -128,7 +129,9 @@ async function handleTransactionCompleted(data: PaddleTransaction, occurredAt: s
  * Records a completed transaction in the payment ledger if it pays a billing period of a Pro subscription (it has a
  * customer, a subscription, a billing period, and a recurring Pro price), whatever its origin, and returns whether it
  * does. Anything else (a one-time charge, another product) is ignored. A payment at a Pro price other than the two
- * offered is recorded but counts for nothing (entitlement-policy.ts), and the operator is told. Recording is idempotent on the transaction id.
+ * offered is recorded but counts for nothing (entitlement-policy.ts), and the operator is told. A change between monthly
+ * and annual billing lists the old price too, with a negative quantity for what it credits, so the price paid is the
+ * one with a positive quantity (paidItem). Recording is idempotent on the transaction id.
  * The webhook records each transaction.completed this way, and reconcile any completed transaction Paddle lists that
  * the ledger is missing (reconcile-customer.ts).
  */
@@ -137,8 +140,8 @@ export async function recordCompletedTransaction(
   occurredAt: string,
   deps: BillingDeps = defaultBillingDeps,
 ): Promise<boolean> {
-  const proItem = data.items.find((item) => item.price?.productId === deps.config.paddle.proProductId);
-  const price = proItem?.price;
+  const proItems = data.items.filter((item) => item.price?.productId === deps.config.paddle.proProductId);
+  const price = paidItem(proItems)?.price;
   const totals = data.details?.totals;
 
   if (!data.customerId || !data.subscriptionId || !data.billingPeriod || !price?.billingCycle || !totals) {
@@ -149,6 +152,7 @@ export async function recordCompletedTransaction(
     return false;
   }
 
+  await ensureCustomer(data.customerId, deps);
   await deps.store.recordPayment({
     transactionId: data.id,
     customerId: data.customerId,
@@ -167,6 +171,27 @@ export async function recordCompletedTransaction(
     occurredAt,
   });
 
+  if (proItems.filter((item) => item.quantity > 0).length > 1) {
+    await deps.alertOperator(
+      `Pro payment for more than one price, for customer ${data.customerId}`,
+      `Transaction ${data.id} (${data.origin}) on subscription ${data.subscriptionId} charges for more than one Pro ` +
+        `price. It is recorded as a payment for ${price.id}, the one billed for longest. Check in Paddle what was ` +
+        'sold, and correct the subscription.',
+    );
+  }
+
+  // An annual subscription moves to monthly only once its paid year ends (docs/configuration.md): before that, Paddle
+  // credits what is left of the year, with no adjustment, so nothing takes the year's vesting back.
+  if (!isAnnual(price) && proItems.some((item) => item.quantity < 0 && isAnnual(item.price))) {
+    await deps.alertOperator(
+      `Annual term credited by a plan change, for customer ${data.customerId}`,
+      `Transaction ${data.id} on subscription ${data.subscriptionId} moved it from annual to monthly billing before ` +
+        'its paid year ended, and credited the rest of the year. Paddle records no adjustment for that, so the annual ' +
+        'term still vests its releases in full. A change to monthly is made only when the paid year ends: agree with ' +
+        'the customer what they keep, and correct the grant by hand if it should be less.',
+    );
+  }
+
   if (!(await offeredPriceIds(deps)).includes(price.id)) {
     await deps.alertOperator(
       `Pro payment at a price not offered, for customer ${data.customerId}`,
@@ -178,6 +203,40 @@ export async function recordCompletedTransaction(
   }
 
   return true;
+}
+
+type TransactionItem = PaddleTransaction['items'][number];
+
+// The item a transaction charges for: of the items billed again each period with a positive quantity, the one billed for
+// longest. There is more than one only if a subscription was sold two Pro prices, which the operator is told of.
+function paidItem(items: TransactionItem[]): TransactionItem | undefined {
+  const months = ({ price }: TransactionItem) =>
+    price!.billingCycle!.frequency * (price!.billingCycle!.interval === 'year' ? 12 : 1);
+  return items
+    .filter((item) => item.quantity > 0 && item.price?.billingCycle)
+    .reduce<TransactionItem | undefined>((a, b) => (a && months(a) >= months(b) ? a : b), undefined);
+}
+
+function isAnnual(price: TransactionItem['price']): boolean {
+  return !!price?.billingCycle && isAnnualTerm(price.billingCycle.interval, price.billingCycle.frequency);
+}
+
+/**
+ * Records the customer from Paddle's API if no event has recorded them yet, as of when Paddle last changed them, so a
+ * later customer event still applies. Without it, a purchase whose customer.created never arrives (the notification
+ * destination does not send customer events, or was added after the customer) fails for good. Throws if Paddle cannot be
+ * asked, so the worker retries.
+ */
+async function ensureCustomer(customerId: string, deps: BillingDeps): Promise<void> {
+  if ((await deps.store.getCustomerEmail(customerId)) !== null) return;
+
+  const customer = await deps.getCustomer(customerId);
+  await deps.store.recordCustomerEvent({
+    customerId: customer.id,
+    email: normaliseEmail(customer.email),
+    occurredAt: customer.updatedAt,
+  });
+  console.info(`Paddle: customer ${customerId} was recorded from the API, as no event had.`);
 }
 
 // Paddle's amounts are strings of whole numbers in the currency's lowest unit.
@@ -194,6 +253,7 @@ function amount(value: string): number {
  * acted on in its recorded status, by an earlier attempt or by reconcile, is not acted on again.
  */
 async function handleAdjustment(data: PaddleAdjustment, occurredAt: string, deps: BillingDeps) {
+  await ensureCustomer(data.customerId, deps);
   await recordAdjustment(data, occurredAt, deps);
   const { entitlement } = await syncCustomer(data.customerId, deps);
   await actOnRecordedAdjustments(data.customerId, entitlement, deps);
@@ -222,12 +282,13 @@ export async function actOnRecordedAdjustments(
  * What follows a recorded adjustment beyond the entitlement: what an adjustment does to a payment, and so to the paid
  * time and any annual grant, is decided when the customer is brought in line (syncCustomer, entitlement-policy.ts),
  * whose result is `entitlement`. Paddle does not cancel a subscription whose payment is refunded, so an approved
- * chargeback of any payment, or an approved full refund that leaves nothing kept of the subscription's latest paid
- * billing period, cancels it at once: the subscription.canceled event that follows ends access as any cancellation
- * does. A full refund of an earlier paid billing period (a goodwill refund), or of one payment of the latest while
+ * chargeback of any payment, or an approved refund that leaves nothing kept of the subscription's latest paid billing
+ * period, cancels it at once: the subscription.canceled event that follows ends access as any cancellation does. Such a
+ * refund may be of type `partial`: that is Paddle's default, and a refund of everything can be entered as amounts, in
+ * one step or several. A full refund of an earlier paid billing period (a goodwill refund), or of one payment of the latest while
  * money is still kept from it (a prorated top-up, or one of two charges for the period), cancels nothing (the period
  * counts only for the money kept) and tells the operator. Every chargeback cancels, so charging back each month once
- * the next has renewed cannot keep access going. A partial refund, and a chargeback warning (which can still be
+ * the next has renewed cannot keep access going. Any other partial refund, and a chargeback warning (which can still be
  * reversed), change no access but tell the operator. Credits and reversals change no access. Running it again cancels
  * nothing more: a cancelled subscription is not cancelled again (cancelSubscriptionNow).
  */
@@ -243,8 +304,20 @@ async function applyAdjustmentConsequences(data: AdjustmentToActOn, entitlement:
     );
   }
 
+  const latest =
+    data.status === 'approved' && data.action === 'refund' && data.subscriptionId
+      ? await latestPaidPeriods(data.customerId, data.subscriptionId, deps)
+      : [];
+  // Whether it is a refund of the latest paid billing period that leaves nothing of it. A correction of tax returns
+  // nothing (amount 0), and one whose amount is not known is judged by its type alone.
+  const returnsLatest =
+    data.amount !== 0 &&
+    latest.some((period) => period.transactionIds.includes(data.transactionId)) &&
+    latest.every((period) => period.keptShare <= NOTHING_KEPT);
+
   const endsAccess =
-    data.status === 'approved' && ((data.action === 'refund' && data.type === 'full') || data.action === 'chargeback');
+    data.status === 'approved' &&
+    ((data.action === 'refund' && (data.type === 'full' || returnsLatest)) || data.action === 'chargeback');
 
   if (!endsAccess) {
     if (data.status === 'approved' && ['refund', 'chargeback_warning'].includes(data.action)) {
@@ -268,7 +341,6 @@ async function applyAdjustmentConsequences(data: AdjustmentToActOn, entitlement:
   }
 
   if (data.action === 'refund') {
-    const latest = await latestPaidPeriods(data.customerId, data.subscriptionId, deps);
     if (!latest.some((period) => period.transactionIds.includes(data.transactionId))) {
       await deps.alertOperator(
         `Paddle ${data.action} of an earlier paid billing period for customer ${data.customerId}`,
@@ -279,7 +351,7 @@ async function applyAdjustmentConsequences(data: AdjustmentToActOn, entitlement:
       );
       return;
     }
-    if (latest.some((period) => period.keptShare > 0)) {
+    if (latest.some((period) => period.keptShare > NOTHING_KEPT)) {
       await deps.alertOperator(
         `Paddle ${data.action} of part of the latest paid billing period for customer ${data.customerId}`,
         `Adjustment ${data.adjustmentId} (${data.type} ${data.action}) on transaction ${data.transactionId} leaves ` +
@@ -301,7 +373,7 @@ async function applyAdjustmentConsequences(data: AdjustmentToActOn, entitlement:
   }
 }
 
-// The subscription's latest paid billing periods as recorded (latestBillingPeriods): a full refund cancels it only if
+// The subscription's latest paid billing periods as recorded (latestBillingPeriods): a refund cancels it only if
 // it is of one of them and leaves nothing kept of them. A full refund of an earlier one (a goodwill refund) does not
 // end the subscription; nor does one of a transaction not recorded. A transaction that charged nothing (a trial, a
 // free plan change) holds no such period. Whether its price is offered has no bearing on whether the money for it was

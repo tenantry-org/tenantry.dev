@@ -135,13 +135,19 @@ export function grantWithdrawnEmail(
 /**
  * Sent when a customer's access ends: none of their subscriptions entitles them any more. `runsTo` is the end of the
  * time they have paid for when it is still to come and brings their paid time to 12 paid months (Entitlement.runsTo).
+ * `paymentReturned` says that the payment for the latest billing period has been returned in full, which leaves no
+ * wind-down (EULA, section 8).
  */
 export function accessRevokedEmail(
   to: string,
   vestedThrough: Date | null,
   runsTo: Date | null,
+  paymentReturned: boolean,
   siteUrl: string,
 ): EmailMessage {
+  const windDown = paymentReturned
+    ? '. Your latest payment has been returned to you, so stop using Tenantry Pro and remove it from your applications.'
+    : ', except to wind down an application already in production (EULA, section 8).';
   const moving = runsTo !== null && (vestedThrough === null || vestedThrough < runsTo);
   const vested = `so the package feed now serves you only your vested releases: ${VESTED_RELEASES}.`;
   let what: string;
@@ -150,10 +156,9 @@ export function accessRevokedEmail(
   } else if (vestedThrough) {
     what = `${vested} Your vested-through date is ${longDate(vestedThrough)}. The vested releases stay licensed to you.`;
   } else if (moving) {
-    what = `and no releases are vested yet, so the package feed serves you none for now. You have paid for time up to ${longDate(runsTo)}, which brings your paid time to 12 paid months. By that date, the releases published up to it become vested, unless money for that time is returned. Until they do, the releases you downloaded are not licensed for use.`;
+    what = `and no releases are vested yet, so the package feed serves you none for now. You have paid for time up to ${longDate(runsTo)}, which brings your paid time to 12 paid months. By that date, the releases published up to it become vested, unless money for that time is returned. Until they do, the releases you downloaded are not licensed for use${windDown}`;
   } else {
-    what =
-      'and no releases are vested, so the package feed now serves you none, and the releases you downloaded are no longer licensed to you, except to wind down an application already in production (EULA, section 8).';
+    what = `and no releases are vested, so the package feed now serves you none, and the releases you downloaded are no longer licensed to you${windDown}`;
   }
   const again = vestedThrough
     ? 'You can resubscribe any time:'

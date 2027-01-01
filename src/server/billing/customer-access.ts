@@ -8,7 +8,12 @@ import {
   welcomeProEmail,
 } from '@/server/integrations/email/templates';
 import { errorMessage } from '@/lib/errors';
-import { computeEntitlement, type EntitlementInput, isEntitled } from '@/server/billing/entitlement-policy';
+import {
+  computeEntitlement,
+  type EntitlementInput,
+  isEntitled,
+  latestPaymentReturned,
+} from '@/server/billing/entitlement-policy';
 import { type BillingDeps, defaultBillingDeps, offeredPriceIds } from '@/server/billing/deps';
 
 /**
@@ -94,7 +99,7 @@ export async function syncCustomer(
   if (!entitled) {
     if (!wasEntitled) return { change: 'unchanged', licence: null, entitlement };
 
-    await endAccess(customerId, email, entitlement, vestedThrough, deps);
+    await endAccess(customerId, email, entitlement, vestedThrough, latestPaymentReturned(input), deps);
     return { change: 'ended', licence: null, entitlement };
   }
 
@@ -283,6 +288,7 @@ async function endAccess(
   email: string | null,
   entitlement: Entitlement,
   vestedThrough: Date | null,
+  paymentReturned: boolean,
   deps: BillingDeps,
 ) {
   await forgetLicenceFailures(customerId, deps);
@@ -291,7 +297,9 @@ async function endAccess(
     // Paid time still being served after a cancel or pause with nothing returned starts the vesting, or moves a
     // vested-through date on, only if it reaches 12 paid months by its end (runsTo). Otherwise the email names no later
     // date: a date from an operator grant or an annual term stays where it is.
-    await deps.sendEmail(accessRevokedEmail(email, vestedThrough, entitlement.runsTo, deps.config.siteUrl));
+    await deps.sendEmail(
+      accessRevokedEmail(email, vestedThrough, entitlement.runsTo, paymentReturned, deps.config.siteUrl),
+    );
   } else {
     console.info(`Customer access: no email on file for customer ${customerId}; skipping the revocation email.`);
   }

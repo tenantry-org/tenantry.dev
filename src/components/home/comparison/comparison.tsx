@@ -33,10 +33,20 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
     label: 'Saving an entity with another tenant’s TenantId',
     cells: [
       'Whatever your SaveChanges override checks',
-      'Throws by default; TenantMismatchMode can ignore or overwrite it instead',
+      'Throws by default; TenantMismatchMode can ignore or overwrite it instead. Updates and deletes match the primary key alone, unless TenantId is part of it, so one of an entity that was not queried, with another tenant’s row’s id, changes that row',
       'Saved with that TenantId. ABP sets TenantId from the current tenant when the entity object is created, and does not check it on save; its docs say changing it moves the entity to that tenant, and advise setting it only in the entity’s constructor',
-      'Throws before anything is written. Updates and deletes also match the stored tenant in the database, so one aimed at another tenant’s row changes nothing and throws',
+      'Throws before anything is written. Every update and delete also matches the tenant stored in the row, so one aimed at another tenant’s row by its id changes nothing and throws',
     ],
+  },
+  {
+    label: 'Queries and saves with no current tenant',
+    cells: [
+      'Whatever your filter does with a null tenant',
+      'From v11, queries return nothing and saves throw; in v10, queries throw',
+      'Runs as the host: queries return the host’s rows, whose TenantId is null, and saves are not refused',
+      'Queries return nothing, and saves throw by default',
+    ],
+    fullOnly: true,
   },
   {
     label: 'Tenant key type',

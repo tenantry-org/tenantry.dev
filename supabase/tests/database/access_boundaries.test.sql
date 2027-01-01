@@ -11,7 +11,7 @@ create extension if not exists pgtap with schema extensions;
 set local role postgres;
 set local search_path to public, extensions;
 
-select plan(54);
+select plan(55);
 
 -- Structure: holds for every table and function, not only the ones listed below.
 select is_empty(
@@ -121,6 +121,7 @@ select is_empty($$select 1 from public.licences where customer_id = 'ctm_bob'$$,
 -- The service-only tables are out of reach: no privilege, and no policy either (row level security).
 select throws_ok($$select 1 from public.customer_jobs$$, '42501', null, 'customer jobs cannot be read, not even her own');
 select throws_ok($$select 1 from public.licence_failures$$, '42501', null, 'nor licence failures');
+select throws_ok($$select 1 from public.operator_alerts$$, '42501', null, 'nor the operator''s alerts');
 select throws_ok($$select 1 from public.payment_adjustments$$, '42501', null, 'nor payment adjustments');
 select throws_ok($$select 1 from public.pro_releases$$, '42501', null, 'nor releases');
 select throws_ok($$select 1 from public.pro_packages$$, '42501', null, 'nor packages');

@@ -153,11 +153,12 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
         ))}
         {shown.some((subscription) => !subscription.endsAt && ['active', 'trialing'].includes(subscription.status)) && (
           <p className={'text-sm text-muted-foreground'}>
-            To change between monthly and annual billing, email{' '}
+            You can move from monthly to annual billing at any time, and from annual to monthly when the year you have
+            paid for ends. Email{' '}
             <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
               support@tenantry.dev
             </a>
-            : do not buy a second subscription.
+            , and do not buy a second subscription.
           </p>
         )}
 

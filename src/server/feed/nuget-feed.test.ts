@@ -165,6 +165,7 @@ describe('the service index', () => {
         expect.objectContaining({ '@id': `${BASE}/flat/`, '@type': 'PackageBaseAddress/3.0.0' }),
         expect.objectContaining({ '@id': `${BASE}/registration/`, '@type': 'RegistrationsBaseUrl/3.6.0' }),
         expect.objectContaining({ '@id': `${BASE}/registration/`, '@type': 'RegistrationsBaseUrl' }),
+        expect.objectContaining({ '@id': `${BASE}/query`, '@type': 'SearchQueryService/3.0.0-beta' }),
         expect.objectContaining({ '@id': `${BASE}/query`, '@type': 'SearchQueryService/3.5.0' }),
         expect.objectContaining({ '@id': `${BASE}/package`, '@type': 'PackagePublish/2.0.0' }),
       ]),

@@ -49,8 +49,8 @@ export default function RefundsPage() {
       <p>
         A full refund of your subscription&apos;s latest paid billing period, or a chargeback of any of its payments,
         cancels the subscription at once, and it stays cancelled if the chargeback is reversed; the paid time you have
-        kept still counts if you subscribe again. A partial refund, a credit or a full refund of an earlier billing
-        period does not cancel it.
+        kept still counts if you subscribe again. A refund of part of it, a credit or a full refund of an earlier
+        billing period does not cancel it.
       </p>
 
       <h2>5. If you are a consumer</h2>

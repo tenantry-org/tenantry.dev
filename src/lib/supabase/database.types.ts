@@ -278,6 +278,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      operator_alerts: {
+        Row: {
+          created_at: string;
+          detail: string;
+          id: number;
+          subject: string;
+        };
+        Insert: {
+          created_at?: string;
+          detail: string;
+          id?: never;
+          subject: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: string;
+          id?: never;
+          subject?: string;
+        };
+        Relationships: [];
+      };
       payment_adjustments: {
         Row: {
           action: string;

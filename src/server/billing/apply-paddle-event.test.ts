@@ -294,10 +294,34 @@ describe('applyPaddleEvent', () => {
     expect(emailSubjects()).toEqual([ENDED]);
   });
 
-  it('fails a subscription event whose customer is not recorded yet, so the worker retries it', async () => {
+  it('records a customer no event has recorded from Paddle, and gives access on the first attempt', async () => {
+    memory.state.emails.delete('ctm_01');
+    deps.getCustomer.mockResolvedValue({
+      id: 'ctm_01',
+      email: 'Buyer@Example.com',
+      updatedAt: '2026-09-28T10:59:00Z',
+    });
+
+    await applyPaddleEvent(delivered(created), deps);
+    await applyPaddleEvent(delivered(transactionEvent({ eventId: 'evt_paid' })), deps);
+
+    expect(deps.getCustomer).toHaveBeenCalledExactlyOnceWith('ctm_01');
+    expect(memory.state.access.get('ctm_01')).toBe('active');
+    expect(memory.state.emails.get('ctm_01')).toBe('buyer@example.com');
+
+    // The customer's own event, arriving late, still applies, and an older one does not.
+    const late = (eventId: string, occurredAt: string, email: string) =>
+      applyPaddleEvent(delivered(customerEvent({ eventId, occurredAt, customerId: 'ctm_01', email })), deps);
+    await late('evt_older', '2026-09-28T10:00:00Z', 'old@example.com');
+    expect(memory.state.emails.get('ctm_01')).toBe('buyer@example.com');
+    await late('evt_newer', '2026-09-28T12:00:00Z', 'new@example.com');
+    expect(memory.state.emails.get('ctm_01')).toBe('new@example.com');
+  });
+
+  it('fails an event whose customer is not recorded and cannot be read, so the worker retries it', async () => {
     memory.state.emails.delete('ctm_01');
 
-    await expect(applyPaddleEvent(delivered(earlierUpdate), deps)).rejects.toMatchObject({ code: '23503' });
+    await expect(applyPaddleEvent(delivered(earlierUpdate), deps)).rejects.toThrow('Paddle has no customer ctm_01');
     expect(memory.state.subscriptions.size).toBe(0);
     expect(deps.sendEmail).not.toHaveBeenCalled();
   });
@@ -397,6 +421,20 @@ describe('applyPaddleEvent', () => {
       );
     });
 
+    it.each([
+      ['a full refund', true],
+      ['a cancellation alone', false],
+    ])('after %s, the access-ended email offers a wind-down only if the payment was kept', async (_, refunded) => {
+      await applyPaddleEvent(delivered(created), deps);
+      if (refunded) await adjusted({ eventId: 'evt_refund', action: 'refund', status: 'approved' });
+      deps.sendEmail.mockClear();
+
+      await applyPaddleEvent(delivered(cancelled), deps);
+
+      expect(emailSubjects()).toEqual([ENDED]);
+      expect(deps.sendEmail.mock.calls[0][0].html.includes('wind down')).toBe(!refunded);
+    });
+
     it('waits for approval: a refund pending approval or rejected changes nothing', async () => {
       await adjusted({
         eventId: 'evt_pending',
@@ -422,14 +460,40 @@ describe('applyPaddleEvent', () => {
       expect(deps.cancelSubscriptionNow).toHaveBeenCalledExactlyOnceWith('sub_01');
     });
 
-    it('leaves access alone on a partial refund, telling the operator', async () => {
-      await adjusted({ eventId: 'evt_partial', action: 'refund', type: 'partial', status: 'approved' });
+    it.each([
+      ['part of the payment', '1000', 'partial'],
+      ['its tax alone', '0', 'tax'],
+    ] as const)(
+      'leaves access alone on a partial refund of %s, telling the operator',
+      async (_, subtotal, itemType) => {
+        await adjusted({
+          eventId: 'evt_partial',
+          action: 'refund',
+          type: 'partial',
+          itemType,
+          status: 'approved',
+          subtotal,
+        });
 
-      expect(deps.cancelSubscriptionNow).not.toHaveBeenCalled();
-      expect(deps.alertOperator).toHaveBeenCalledWith(
-        'Paddle refund for customer ctm_01',
-        expect.stringContaining('Access is unchanged'),
-      );
+        expect(deps.cancelSubscriptionNow).not.toHaveBeenCalled();
+        expect(deps.alertOperator).toHaveBeenCalledWith(
+          'Paddle refund for customer ctm_01',
+          expect.stringContaining('Access is unchanged'),
+        );
+      },
+    );
+
+    it.each([
+      ['in one', ['3900']],
+      ['in two halves', ['1950', '1950']],
+      ['but for a penny lost to rounding', ['1950', '1949']],
+    ])('cancels once partial refunds return the whole payment, %s', async (_, amounts) => {
+      for (const [i, subtotal] of amounts.entries()) {
+        expect(deps.cancelSubscriptionNow).not.toHaveBeenCalled();
+        await adjusted({ eventId: `evt_${i}`, action: 'refund', type: 'partial', status: 'approved', subtotal });
+      }
+
+      expect(deps.cancelSubscriptionNow).toHaveBeenCalledExactlyOnceWith('sub_01');
     });
 
     it('ignores credits and reversals', async () => {
@@ -876,7 +940,7 @@ describe('applyPaddleEvent', () => {
     it('fails a payment whose customer is not recorded yet, so the worker retries it', async () => {
       memory.state.emails.clear();
 
-      await expect(applyPaddleEvent(delivered(year[0]), deps)).rejects.toMatchObject({ code: '23503' });
+      await expect(applyPaddleEvent(delivered(year[0]), deps)).rejects.toThrow('Paddle has no customer ctm_01');
     });
 
     it('records an annual payment as a grant to the end of its term, confirmed when paid', async () => {
@@ -968,6 +1032,67 @@ describe('applyPaddleEvent', () => {
 
       expect(memory.state.subscriptions.get('sub_01')?.endedAt).toBe('2027-01-10T00:00:00Z');
       expect(memory.state.entitlementStates.get('ctm_01')?.run).toBeNull();
+    });
+  });
+
+  describe('a change between monthly and annual billing', () => {
+    // As Paddle bills one made at once: the old price credited as a negative quantity, and the new one charged.
+    const planChange = (from: 'month' | 'year', to: 'month' | 'year', oldFirst: boolean) => {
+      const event = transactionEvent({
+        eventId: 'evt_change',
+        transactionId: 'txn_change',
+        origin: 'subscription_update',
+        interval: to,
+        period: {
+          startsAt: '2026-09-10T00:00:00Z',
+          endsAt: to === 'year' ? '2027-09-10T00:00:00Z' : '2026-10-10T00:00:00Z',
+        },
+      });
+      const credited = transactionEvent({ eventId: 'evt_old', interval: from }).data.items as { quantity: number }[];
+      const items = [{ ...credited[0], quantity: -1 }, ...(event.data.items as { quantity: number }[])];
+      event.data.items = oldFirst ? items : items.toReversed();
+      return applyPaddleEvent(delivered(event), deps);
+    };
+
+    beforeEach(() => applyPaddleEvent(delivered(created), deps));
+
+    it.each([true, false])(
+      'records the annual price paid, wherever Paddle lists it (old first: %s)',
+      async (oldFirst) => {
+        await planChange('month', 'year', oldFirst);
+
+        expect(memory.state.payments.get('txn_change')).toMatchObject({
+          priceId: 'pri_01year',
+          billingInterval: 'year',
+        });
+        expect(memory.state.entitlementStates.get('ctm_01')?.grants).toEqual([
+          expect.objectContaining({ kind: 'annual_term', status: 'confirmed' }),
+        ]);
+        expect(deps.alertOperator).not.toHaveBeenCalled();
+      },
+    );
+
+    it('tells the operator of a change to monthly before the paid year ends, which credits the year', async () => {
+      await planChange('year', 'month', true);
+
+      expect(memory.state.payments.get('txn_change')).toMatchObject({ priceId: 'pri_01month' });
+      expect(deps.alertOperator).toHaveBeenCalledExactlyOnceWith(
+        'Annual term credited by a plan change, for customer ctm_01',
+        expect.stringContaining('still vests'),
+      );
+    });
+
+    it('tells the operator when a transaction charges for two Pro prices, and records the longer', async () => {
+      const event = transactionEvent({ eventId: 'evt_both', transactionId: 'txn_both' });
+      const year = transactionEvent({ eventId: 'evt_year', interval: 'year' }).data.items as object[];
+      event.data.items = [...(event.data.items as []), ...(year as [])];
+      await applyPaddleEvent(delivered(event), deps);
+
+      expect(memory.state.payments.get('txn_both')).toMatchObject({ priceId: 'pri_01year' });
+      expect(deps.alertOperator).toHaveBeenCalledExactlyOnceWith(
+        'Pro payment for more than one price, for customer ctm_01',
+        expect.stringContaining('txn_both'),
+      );
     });
   });
 

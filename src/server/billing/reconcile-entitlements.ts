@@ -33,7 +33,7 @@ export interface ReconcileResult {
 export const FEED_DOWNLOAD_RETENTION_DAYS = 90;
 /**
  * How long a customer job is kept once done: the period the privacy policy states for Paddle's notifications. Paddle
- * retries a delivery for about three days, so a retry still finds its job and is not run twice.
+ * retries a delivery for up to about two days, so a retry still finds its job and is not run twice.
  */
 export const DONE_JOB_RETENTION_DAYS = 30;
 /** How long a Paddle event may wait before the operator is told: a buyer may have paid and have no access. */

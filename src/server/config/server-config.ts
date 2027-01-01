@@ -66,6 +66,11 @@ export interface ServerConfig extends PublicConfig {
   /** The bearer secret Vercel Cron sends to /api/reconcile. */
   cronSecret: string;
   /**
+   * The heartbeat monitors' URLs, which a run of /api/jobs (HEARTBEAT_URL_JOBS) and of /api/reconcile
+   * (HEARTBEAT_URL_RECONCILE) requests when it succeeds (integrations/heartbeat.ts). Null when unset.
+   */
+  heartbeats: { jobs: string | null; reconcile: string | null };
+  /**
    * The hex SHA-256 of the key the operator's script publishes packages to the feed with (its X-NuGet-ApiKey), or
    * null: publishing with a key is then refused. Only the hash is configured, so the key itself is only with the
    * operator. The release workflow publishes with a GitHub OIDC token instead (feedPublishActors).
@@ -113,6 +118,17 @@ export function validateServerConfig(
     problems.push(`PADDLE_PRO_PRODUCT_ID must be a Paddle product id ("pro_…"); it is "${proProductId}"`);
   }
   const cronSecret = required('CRON_SECRET', 'the reconcile job cannot be authorised');
+
+  const heartbeat = (name: string) => {
+    const url = value(name);
+    if (!url) return null;
+    if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+      // Not printed: the address is all that the monitor asks for.
+      problems.push(`${name} must be the https address the heartbeat monitor gives`);
+    }
+    return url;
+  };
+  const heartbeats = { jobs: heartbeat('HEARTBEAT_URL_JOBS'), reconcile: heartbeat('HEARTBEAT_URL_RECONCILE') };
 
   const feedPublishKeySha256 = value('FEED_PUBLISH_KEY_SHA256')?.toLowerCase() ?? null;
   if (feedPublishKeySha256 && !/^[0-9a-f]{64}$/.test(feedPublishKeySha256)) {
@@ -206,6 +222,7 @@ export function validateServerConfig(
     email: resendApiKey ? { resendApiKey, from: from ?? '', replyTo: replyTo || null } : null,
     alertEmail: alertEmail || null,
     cronSecret,
+    heartbeats,
     feedPublishKeySha256,
     feedPublishActors,
   });

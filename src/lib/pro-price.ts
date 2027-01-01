@@ -1,6 +1,6 @@
 import type { BillingInterval } from '@/lib/public-config';
 
-/** Pro's price for each billing interval as Paddle holds it, before it is localised for a visitor: '£15'. */
+/** Pro's price for each billing interval as Paddle holds it, before it is localised for a visitor: '£25'. */
 export type BasePrices = Record<BillingInterval, string> & {
   /** How much less a year costs than twelve months, in whole percent rounded down, or null when it is not less. */
   yearlySaving: number | null;
@@ -23,8 +23,8 @@ export function yearlySaving(month: UnitPrice, year: UnitPrice): number | null {
 export const CHECKOUT_PRICE_NOTE = 'The checkout shows the price in your currency, with any tax.';
 
 /**
- * A Paddle amount, in the currency's lowest unit as Paddle gives it ('1500' for £15.00), formatted without a zero
- * fraction: '£15', '£15.50', '¥1,500'.
+ * A Paddle amount, in the currency's lowest unit as Paddle gives it ('2500' for £25.00), formatted without a zero
+ * fraction: '£25', '£25.50', '¥2,500'.
  */
 export function formatBasePrice(amount: string, currencyCode: string): string {
   const digits = new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode }).resolvedOptions()
