@@ -12,7 +12,7 @@ import { compareVersions, parseVersion, type ReleaseVersion } from './version';
 const SEVERITY: Record<AdvisorySeverity, 0 | 1 | 2 | 3> = { low: 0, moderate: 1, high: 2, critical: 3 };
 
 // What the index says while no advisory is recorded: a date earlier than any advisory's.
-const NEVER_UPDATED = '2027-01-01T00:00:00.000Z';
+const NEVER_UPDATED = Date.parse('2027-01-01T00:00:00Z');
 
 /**
  * The vulnerability index: one page with every advisory. A client may keep its copy of the page until `@updated` is
@@ -20,12 +20,12 @@ const NEVER_UPDATED = '2027-01-01T00:00:00.000Z';
  * minutes.)
  */
 export function vulnerabilityIndex(base: string, advisories: Advisory[]) {
-  const updated = advisories.map((advisory) => advisory.updatedAt.toISOString()).sort();
+  const updated = Math.max(NEVER_UPDATED, ...advisories.map((advisory) => advisory.updatedAt.getTime()));
   return [
     {
       '@name': 'advisories',
       '@id': `${base}/vulnerabilities/advisories.json`,
-      '@updated': updated.at(-1) ?? NEVER_UPDATED,
+      '@updated': new Date(updated).toISOString(),
       comment: 'Security advisories for Tenantry Pro',
     },
   ];

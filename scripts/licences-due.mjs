@@ -8,7 +8,8 @@
  */
 export function licencesDue(customerIds, licences, keyId) {
   const have = new Set(licences.filter(({ jwt }) => signedBy(jwt) === keyId).map((licence) => licence.customer_id));
-  return [...new Set(customerIds)].filter((id) => !have.has(id)).sort();
+  // By character code, so the order is the same on every computer. No two ids are the same here.
+  return [...new Set(customerIds)].filter((id) => !have.has(id)).sort((a, b) => (a < b ? -1 : 1));
 }
 
 /** The id of the key that signed the licence (its header's `kid`), or null when it cannot be read. */

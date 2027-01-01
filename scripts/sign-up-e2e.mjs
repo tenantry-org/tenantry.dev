@@ -5,6 +5,7 @@
 //
 //   eval "$(supabase status -o env)"
 //   API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" MAILPIT_URL="$MAILPIT_URL" node scripts/sign-up-e2e.mjs
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY, MAILPIT_URL } = process.env;
@@ -16,6 +17,8 @@ if (!API_URL || !ANON_KEY || !SERVICE_ROLE_KEY || !MAILPIT_URL) {
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anyone = () => createClient(API_URL, ANON_KEY, options);
 const admin = createClient(API_URL, SERVICE_ROLE_KEY, options);
+/** A password of its own for each use, with every kind of character Auth may ask for. */
+const newPassword = () => `${randomUUID()}aA1!`;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let failed = false;
@@ -53,13 +56,15 @@ async function openNewestLink(email, emails) {
 const logIn = async (email, password) => (await anyone().auth.signInWithPassword({ email, password })).error?.code;
 
 const PROOFS = {
-  'signing up': (email) => anyone().auth.signUp({ email, password: 'the-random-one-1A!' }),
+  'signing up': (email) => anyone().auth.signUp({ email, password: newPassword() }),
   'asking for a reset link': (email) => anyone().auth.resetPasswordForEmail(email),
 };
 
 for (const [proof, prove] of Object.entries(PROOFS)) {
   const email = `sign-up-e2e-${process.pid}-${proof.length}@example.com`;
-  const { data, error } = await anyone().auth.signUp({ email, password: 'the-strangers-1A!' });
+  const strangers = newPassword();
+  const owners = newPassword();
+  const { data, error } = await anyone().auth.signUp({ email, password: strangers });
   if (error) throw error;
   try {
     await pause(1500); // Auth's max_frequency between two emails to one address
@@ -67,16 +72,16 @@ for (const [proof, prove] of Object.entries(PROOFS)) {
     if (asked.error) throw asked.error;
     const owner = await openNewestLink(email, 2);
 
-    const stranger = await logIn(email, 'the-strangers-1A!');
+    const stranger = await logIn(email, strangers);
     check(
       `the owner confirms by ${proof}: the stranger's password is refused`,
       stranger === 'invalid_credentials',
       stranger ?? 'it logs in',
     );
 
-    const update = await owner.auth.updateUser({ password: 'the-owners-1A!' });
+    const update = await owner.auth.updateUser({ password: owners });
     check('the owner chooses a password in that session', !update.error, update.error?.message);
-    const login = await logIn(email, 'the-owners-1A!');
+    const login = await logIn(email, owners);
     check('and logs in with it', login === undefined, login);
   } finally {
     await admin.auth.admin.deleteUser(data.user.id);
