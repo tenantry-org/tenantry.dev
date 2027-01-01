@@ -1,12 +1,13 @@
 name: docs-versions
 
 # Publishes each release on the site without anyone editing it: works out the docs versions from Core's and Pro's
-# release tags (scripts/docs-versions-update.mjs), and what the site says about the newest release: the .NET versions,
-# the samples and the Pro access page's install snippets. When either differs from docs-versions.json or
-# newest-release.json, it commits both to master and staging, which redeploys the site. A new minor appears once both
-# Core and Pro have released in it; a later patch in a minor updates it. A release whose docs lack their folder or
-# changelog section is left out, with a warning. Hourly, so a release is live within the hour; on demand as well.
-# Production deploys the commit once the test and audit workflows pass on it (README.md, Docs pipeline).
+# release tags (scripts/docs-versions-update.mjs), and what the site says about the newest release: the .NET versions
+# and the samples. When either differs from docs-versions.json or newest-release.json, it commits both to master and
+# staging, which redeploys the site. A new minor appears once Core has released in it, with Pro's docs from its release
+# before until Pro has too; a later patch in a minor updates it. A release whose docs lack their folder or
+# changelog section is left out, with a warning. Scheduled hourly, but GitHub drops many scheduled runs, so a release
+# can wait several hours for one; run it by hand (gh workflow run docs-versions.yml) to publish a release at once.
+# The test workflow deploys the commit once its checks pass on it (its deploy job; docs/content.md).
 on:
   schedule:
     - cron: '23 * * * *'
@@ -18,16 +19,19 @@ concurrency:
 
 permissions:
   contents: write
-  actions: write # to run the test and audit workflows on the new commit
+  actions: write # to run the test workflow on the new commit
 
 jobs:
   update:
     name: Docs follow the releases
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
+          # Every branch's history, to list the commits a reset of staging drops.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
@@ -36,28 +40,40 @@ jobs:
         run: node scripts/docs-versions-update.mjs update
       - name: Commit and deploy a change
         run: |
-          # Production deploys a commit only once the test and audit workflows pass on it (Vercel Deployment Checks),
-          # and a push made with this token starts no workflow, so this job runs both on its own commits. If that
-          # failed last time, master's head is still this job's commit without those runs, and it runs them now. The
-          # sandbox follows production (staging is master): a run that pushed master but not staging is caught up the
-          # same way, by a fast-forward only, so a change pushed to staging to try out is left alone.
+          # The test workflow deploys a commit once its checks pass on it (its deploy job, which also runs the audit),
+          # and a push made with this token starts no workflow, so this job runs it on its own commits, on master and on
+          # staging. If that failed last time, master's head is still this job's commit without that run, and it runs it
+          # now. The sandbox follows production (staging is master): a run that pushed master but not staging is caught
+          # up the same way, by a fast-forward only, so a change pushed to staging to try out is left alone.
           bot='41898282+github-actions[bot]@users.noreply.github.com'
-          run_on_master() {
+          run_test_on() {
             for _ in 1 2 3; do
-              gh workflow run "$1" --ref master && return 0
+              gh workflow run test.yml --ref "$1" && return 0
               sleep 10
             done
             return 1
           }
+          # Starts the run if the commit has none. A run that failed is not started again, as nothing would have changed:
+          # this job fails instead, every hour, until someone fixes the branch or re-runs it.
+          check_branch() {
+            local runs
+            runs="$(gh run list --workflow test.yml --branch "$1" --commit "$(git rev-parse HEAD)" --json status,conclusion)"
+            if [ "$(jq length <<<"$runs")" = 0 ]; then
+              run_test_on "$1" || return 1
+            elif [ "$(jq '[.[] | select(.status != "completed" or .conclusion == "success")] | length' <<<"$runs")" = 0 ]; then
+              echo "::error::The test workflow failed on $1 at $(git rev-parse --short HEAD), the docs commit, so the site is not updated. Fix $1, or re-run that run."
+              return 1
+            fi
+          }
           check_master() {
-            for workflow in test.yml audit.yml; do
-              if [ "$(gh run list --workflow "$workflow" --commit "$(git rev-parse HEAD)" --json databaseId --jq length)" = 0 ]; then
-                run_on_master "$workflow" || return 1
-              fi
-            done
+            check_branch master
           }
           follow_master() {
-            git push origin HEAD:staging || echo "::warning::staging has commits master lacks; left as it is"
+            if git push origin HEAD:staging; then
+              check_branch staging
+            else
+              echo "::warning::staging has commits master lacks; left as it is"
+            fi
           }
           if git diff --quiet -- docs-versions.json newest-release.json; then
             echo "No change."
@@ -70,11 +86,25 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email "$bot"
           git commit -q -m 'Docs: publish the docs of the latest releases' -m "$(cat docs-versions.json)" -- docs-versions.json newest-release.json
-          staging="$(git ls-remote origin refs/heads/staging | cut -f1)"
+          staging="$(git rev-parse origin/staging)"
           git push origin HEAD:master
           check_master
-          # The sandbox follows production (staging is master).
+          # The sandbox follows production (staging is master), so staging is reset to master. Commits that only staging
+          # has are dropped from it, and the warning lists them; they remain in the branch they were pushed from. Not
+          # when staging has a migration master lacks: the sandbox's database has it, and `supabase db push` refuses
+          # every later deploy whose files lack one the database has (docs/deploying.md).
+          untried="$(git diff --name-only --diff-filter=A HEAD "$staging" -- supabase/migrations)"
+          if [ -n "$untried" ]; then
+            echo "::warning::staging left as it is, so its docs are not updated: the sandbox's database has migrations master lacks:%0A${untried//$'\n'/%0A}"
+            exit 0
+          fi
+          dropped="$(git log --format='%h %s' "HEAD..$staging")"
           git push --force-with-lease="staging:$staging" origin HEAD:staging
+          check_branch staging
+          if [ -n "$dropped" ]; then
+            dropped="${dropped//%/%25}"
+            echo "::warning::staging reset to master, dropping the commits master lacks:%0A${dropped//$'\n'/%0A}"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       # Last, so what could be published is committed first: a release left out (its docs folder, changelog section or

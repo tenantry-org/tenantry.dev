@@ -5,6 +5,8 @@ import { InstallPanel } from '@/components/dashboard/pro/install/install-panel';
 import { getInstallView } from '@/server/billing/pro-pages';
 import { serverConfig } from '@/server/config/server-config';
 
+export const metadata = { title: 'Install | Tenantry' };
+
 export default function InstallPage() {
   return (
     <main className="flex flex-1 flex-col p-4 lg:p-8">
@@ -18,5 +20,5 @@ export default function InstallPage() {
 
 async function Install() {
   const view = await getInstallView();
-  return <InstallPanel view={view} githubOrg={serverConfig().github.org} />;
+  return <InstallPanel view={view} siteUrl={serverConfig().siteUrl} />;
 }

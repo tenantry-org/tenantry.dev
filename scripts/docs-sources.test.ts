@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { docsProblem, fetchJson, fetchText, fileAt, foldersAt } from './docs-sources.mjs';
+import { docsProblem, fetchJson, fetchText, fileAt, foldersAt, tagDate } from './docs-sources.mjs';
 
 // A repository with one release tag for each case: complete, without docs, and without its changelog section.
 let repository: string;
@@ -48,6 +48,10 @@ afterAll(() => {
 describe('docs sources', () => {
   it('publishes a release with its docs and its changelog section', () => {
     expect(docsProblem(repository, 'core', 'v0.6.1')).toBeNull();
+  });
+
+  it('dates a release by its commit', () => {
+    expect(tagDate(repository, 'v0.6.1')).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it('refuses a release without docs, or whose changelog has no section for it', () => {

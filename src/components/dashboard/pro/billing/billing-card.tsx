@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Confirmation } from '@/components/shared/confirmation/confirmation';
 import { keepSubscription, openBillingPortal, type BillingPortalTarget } from '@/app/dashboard/pro/billing-actions';
-import type { BillingView } from '@/server/billing/pro-pages';
+import type { BillingSubscription, BillingView } from '@/server/billing/pro-pages';
 import { ProOffer } from '@/constants/pro-offer';
 
-type Props = Pick<BillingView, 'access' | 'subscriptions'>;
+type Props = Pick<BillingView, 'entitlement' | 'subscriptions'>;
 
-type Pending = { kind: 'cancel' | 'keep'; subscriptionId: string } | null;
+type Pending = { kind: 'cancel'; subscription: BillingSubscription } | { kind: 'keep'; subscriptionId: string } | null;
 
 /**
  * The customer's subscription and billing. Invoices, invoice details (company and tax ID), payment
@@ -21,7 +21,7 @@ type Pending = { kind: 'cancel' | 'keep'; subscriptionId: string } | null;
  * cancellation can be undone here (Keep subscription) or in the portal (Don't cancel). Shown to former customers
  * too: one whose grace period ended updates the failed payment method here, and invoices stay available.
  */
-export function BillingCard({ access, subscriptions }: Readonly<Props>) {
+export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
   const { toast } = useToast();
   const [busy, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<Pending>(null);
@@ -34,7 +34,7 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
       : subscription,
   );
   // When every Pro subscription is set to end, access ends with the last of them.
-  const status = access?.status ?? 'revoked';
+  const status = entitlement.access;
   const endsAt =
     status === 'active' && shown.length > 0 && shown.every((subscription) => subscription.endsAt)
       ? shown
@@ -75,7 +75,7 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
     if (!pending) return;
 
     if (pending.kind === 'cancel') {
-      openPortal({ kind: 'cancel', subscriptionId: pending.subscriptionId });
+      openPortal({ kind: 'cancel', subscriptionId: pending.subscription.id });
       return;
     }
 
@@ -99,8 +99,7 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
         </CardTitle>
       </CardHeader>
       <CardContent className={'p-0 pt-4 flex flex-col gap-4'}>
-        {status === 'grace' && <GraceNotice grace={access?.grace ?? null} />}
-        {status === 'revoked' && (
+        {status === 'lapsed' && (
           <EndedNotice paymentFailed={shown.some((subscription) => subscription.status === 'past_due')} />
         )}
 
@@ -144,7 +143,7 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
                   size={'sm'}
                   variant={'outline'}
                   disabled={busy}
-                  onClick={() => setConfirming({ kind: 'cancel', subscriptionId: subscription.id })}
+                  onClick={() => setConfirming({ kind: 'cancel', subscription })}
                 >
                   Cancel subscription
                 </Button>
@@ -152,6 +151,16 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
             </div>
           </div>
         ))}
+        {shown.some((subscription) => !subscription.endsAt && ['active', 'trialing'].includes(subscription.status)) && (
+          <p className={'text-sm text-muted-foreground'}>
+            You can move from monthly to yearly billing at any time, and from yearly to monthly when the year you have
+            paid for ends. Email{' '}
+            <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
+              support@tenantry.dev
+            </a>
+            , and do not buy a second subscription.
+          </p>
+        )}
 
         <div className={'flex flex-col gap-2 border-t border-border pt-4'}>
           <p className={'text-sm text-muted-foreground'}>
@@ -177,13 +186,33 @@ export function BillingCard({ access, subscriptions }: Readonly<Props>) {
         description={
           confirming?.kind === 'keep'
             ? 'The scheduled cancellation is removed, and the subscription renews as normal.'
-            : 'Your subscription runs to the end of the period you have paid for. After that, restores from the private package feed fail, but the versions you have keep working with your licence key, so keep copies of them. Paddle asks you to confirm on the next page.'
+            : confirming
+              ? cancelWarning(confirming.subscription.status, status)
+              : ''
         }
         confirmLabel={confirming?.kind === 'keep' ? 'Keep subscription' : 'Continue to cancel'}
         destructive={confirming?.kind === 'cancel'}
       />
     </Card>
   );
+}
+
+/**
+ * What cancelling does, for the dialog. Paddle cancels an active subscription when its paid period ends, and one whose
+ * payment failed (past due, or paused after every attempt) at once.
+ */
+export function cancelWarning(subscription: BillingSubscription['status'], access: string): string {
+  const confirm = 'Paddle asks you to confirm on the next page.';
+  if (subscription !== 'past_due' && subscription !== 'paused') {
+    return `Your subscription runs to the end of the period you have paid for. After that, you keep only your vested releases, and the package feed serves only those. ${confirm}`;
+  }
+
+  // Access has ended already: this only stops Paddle from collecting the payment.
+  if (access === 'lapsed') {
+    return `Your last payment failed, so the subscription ends as soon as you confirm, and is not collected again. The package feed serves only your vested releases already. ${confirm}`;
+  }
+
+  return `Your last payment failed, so the subscription ends as soon as you confirm, not at the end of a period. From then, you keep only your vested releases, and the package feed serves only those. To keep the subscription, update your payment method instead. ${confirm}`;
 }
 
 function StatusBadge({ status, endsAt }: Readonly<{ status: string; endsAt: string | null }>) {
@@ -195,7 +224,7 @@ function StatusBadge({ status, endsAt }: Readonly<{ status: string; endsAt: stri
     );
   }
 
-  if (status === 'revoked') {
+  if (status === 'lapsed') {
     return (
       <span className={'rounded-full bg-destructive-surface px-2.5 py-0.5 text-xs font-medium text-destructive'}>
         Ended
@@ -213,33 +242,14 @@ function StatusBadge({ status, endsAt }: Readonly<{ status: string; endsAt: stri
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${tone}`}>{status}</span>;
 }
 
-function GraceNotice({ grace }: Readonly<{ grace: { endsAt: string; ended: boolean } | null }>) {
-  const ends = grace ? formatDate(grace.endsAt) : null;
-
-  if (grace?.ended) {
-    return (
-      <p className={'rounded-md bg-warning-surface px-3 py-2 text-sm text-warning'}>
-        Your last payment failed, and the 30-day grace period ended on {ends}. Update your payment method to restore
-        access.
-      </p>
-    );
-  }
-
-  return (
-    <p className={'rounded-md bg-warning-surface px-3 py-2 text-sm text-warning'}>
-      Your last payment failed. Your access to the package feed continues{ends ? ` until ${ends}` : ''} while Paddle
-      retries it. Update your payment method to keep it.
-    </p>
-  );
-}
-
 // Access has ended: the grace period of a failed payment ran out, or every subscription ended.
 function EndedNotice({ paymentFailed }: Readonly<{ paymentFailed: boolean }>) {
   if (paymentFailed) {
     return (
       <p className={'rounded-md bg-warning-surface px-3 py-2 text-sm text-warning'}>
-        Your last payment failed and the 30-day grace period is over, so your access to the package feed has ended.
-        Update your payment method so Paddle can collect it: access returns when it does.
+        Your last payment failed and the 30-day grace period is over, so the package feed now serves you only the vested
+        releases, or nothing. Update your payment method so Paddle can collect it: access to every release returns when
+        it does.
       </p>
     );
   }

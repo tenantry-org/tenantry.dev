@@ -44,7 +44,7 @@ describe('docs versions', () => {
       '0.5 is out of order (newest first).',
     ]);
     expect(versionProblems([{ version: '0.4', core: 'v0.4.0', pro: 'v0.5.0' }])).toEqual([
-      "0.4's pro tag v0.5.0 is not a 0.4 release.",
+      "0.4's pro tag v0.5.0 is not a 0.4 release, nor one before it.",
     ]);
     expect(versionProblems([{ version: '0.4', core: 'v0.4.0', pro: 'v0.4.0-rc.1' }])).toEqual([
       "0.4's pro tag v0.4.0-rc.1 is not a release tag (vX.Y.Z).",
@@ -55,9 +55,11 @@ describe('docs versions', () => {
         `"${version}" is not a minor version (MAJOR.MINOR).`,
       ]);
     }
-    expect(versionProblems([{ version: '1.2', core: 'v1.2.0', pro: 'v1.1.4' }])).toEqual([
-      "1.2's pro tag v1.1.4 is not a 1.2 release.",
+    expect(versionProblems([{ version: '1.2', core: 'v1.1.4', pro: 'v1.2.0' }])).toEqual([
+      "1.2's core tag v1.1.4 is not a 1.2 release.",
     ]);
+    // Pro may be behind: its docs are then those of its release before.
+    expect(versionProblems([{ version: '1.10', core: 'v1.10.0', pro: 'v1.9.4' }])).toEqual([]);
   });
 
   it('counts a tag only once its version is published, so a pushed tag whose release is pending or failed is not', () => {
@@ -84,8 +86,20 @@ describe('docs versions', () => {
     ]);
   });
 
-  it('waits for both groups before publishing a new minor', () => {
-    expect(resolveVersions({ core: ['v0.4.0', 'v0.5.0'], pro: ['v0.4.0'] }, ALL)).toEqual([v04]);
+  it("publishes Core's new minor at once, with Pro's docs from its release before until Pro follows", () => {
+    const core = ['v0.7.0', 'v0.8.0'];
+    expect(resolveVersions({ core, pro: ['v0.7.0', 'v0.7.1'] }, null)).toEqual([
+      { version: '0.8', core: 'v0.8.0', pro: 'v0.7.1' },
+    ]);
+    expect(resolveVersions({ core, pro: ['v0.7.0', 'v0.7.1', 'v0.8.0'] }, null)).toEqual([
+      { version: '0.8', core: 'v0.8.0', pro: 'v0.8.0' },
+    ]);
+    expect(resolveVersions({ core: ['v0.4.0', 'v0.5.0'], pro: ['v0.4.0'] }, ALL)).toEqual([
+      { version: '0.5', core: 'v0.5.0', pro: 'v0.4.0' },
+      v04,
+    ]);
+    // A Pro release ahead of Core's waits for it, and Core's first minors have no Pro release to show.
+    expect(resolveVersions({ core: ['v0.3.0', 'v0.4.0'], pro: ['v0.4.0', 'v0.5.0'] }, ALL)).toEqual([v04]);
     expect(resolveVersions({ core: [], pro: ['v0.4.0'] }, ALL)).toEqual([]);
   });
 
@@ -108,8 +122,9 @@ describe('docs versions', () => {
       },
       ALL,
     );
-    // 1.3 has only Core's release (Pro's is a pre-release), and 2.0 none: neither is published yet.
+    // 1.3 has only Core's release (Pro's is a pre-release), so it has Pro's docs from 1.2, and 2.0 has none.
     expect(versions).toEqual([
+      { version: '1.3', core: 'v1.3.0', pro: 'v1.2.0' },
       { version: '1.2', core: 'v1.2.1', pro: 'v1.2.0' },
       { version: '1.1', core: 'v1.1.0', pro: 'v1.1.12' },
       { version: '1.0', core: 'v1.0.3', pro: 'v1.0.1' },
@@ -139,7 +154,7 @@ describe('docs versions', () => {
 
   it("accepts no first sale, or Core's and Pro's release tags in one minor, and refuses anything else", () => {
     expect(checkFirstSold(null)).toBeNull();
-    expect(checkFirstSold(sold('v0.7.3', 'v0.7.1'))).toEqual({ core: 'v0.7.3', pro: 'v0.7.1' });
+    expect(checkFirstSold(sold('v0.8.1', 'v0.8.0'))).toEqual({ core: 'v0.8.1', pro: 'v0.8.0' });
     const refused = [
       'v0.6.1',
       sold('0.6.1'),
@@ -157,7 +172,7 @@ describe('docs versions', () => {
     }
   });
 
-  it('publishes nothing while no minor at or after the first releases sold has both releases', () => {
+  it('shows no Pro docs from before the first releases sold, so publishes nothing while Pro has none since', () => {
     expect(resolveVersions({ core: ['v0.6.0', 'v0.7.0'], pro: ['v0.6.0'] }, sold('v0.7.0'))).toEqual([]);
   });
 
@@ -170,24 +185,24 @@ describe('docs versions', () => {
   });
 
   it("shows each product's changelog from its own first release sold when their patches differ", () => {
-    // Checkout opens at Core v0.7.3 and Pro v0.7.1; Core v0.7.4 and Pro v0.7.2 follow.
-    const firstSold = sold('v0.7.3', 'v0.7.1');
+    // Checkout opens at Core v0.8.3 and Pro v0.8.1; Core v0.8.4 and Pro v0.8.2 follow.
+    const firstSold = sold('v0.8.3', 'v0.8.1');
     const changelog = (patches: number[]) =>
-      patches.map((patch) => `## [0.7.${patch}] - 2026-11-0${patch + 1}\n\n- Patch ${patch}.\n`).join('\n');
+      patches.map((patch) => `## [0.8.${patch}] - 2026-11-0${patch + 1}\n\n- Patch ${patch}.\n`).join('\n');
     const page = (group: 'core' | 'pro', tag: string, patches: number[]) =>
       changelogPage(changelog(patches), {
         product: group,
-        minor: '0.7',
+        minor: '0.8',
         fullChangelog: 'https://example.test/CHANGELOG.md',
         from: oldestReleaseShown(group, tag, firstSold),
       });
-    const shown = (markdown: string) => [...markdown.matchAll(/^## (0\.7\.\d)/gm)].map((match) => match[1]);
+    const shown = (markdown: string) => [...markdown.matchAll(/^## (0\.8\.\d)/gm)].map((match) => match[1]);
 
-    expect(shown(page('core', 'v0.7.4', [4, 3, 2, 1, 0]))).toEqual(['0.7.4', '0.7.3']);
-    expect(shown(page('pro', 'v0.7.2', [2, 1, 0]))).toEqual(['0.7.2', '0.7.1']);
+    expect(shown(page('core', 'v0.8.4', [4, 3, 2, 1, 0]))).toEqual(['0.8.4', '0.8.3']);
+    expect(shown(page('pro', 'v0.8.2', [2, 1, 0]))).toEqual(['0.8.2', '0.8.1']);
     expect(
-      resolveVersions({ core: ['v0.6.0', 'v0.7.3', 'v0.7.4'], pro: ['v0.6.0', 'v0.7.1', 'v0.7.2'] }, firstSold),
-    ).toEqual([{ version: '0.7', core: 'v0.7.4', pro: 'v0.7.2' }]);
+      resolveVersions({ core: ['v0.6.0', 'v0.8.3', 'v0.8.4'], pro: ['v0.6.0', 'v0.8.1', 'v0.8.2'] }, firstSold),
+    ).toEqual([{ version: '0.8', core: 'v0.8.4', pro: 'v0.8.2' }]);
   });
 
   it('leaves out a release whose docs cannot be published, and keeps the one before it', async () => {

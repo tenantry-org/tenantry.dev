@@ -2,9 +2,9 @@
 title: Add multi-tenancy to an existing ASP.NET Core application
 description: Keep your organisations table as the tenant registry, resolve the tenant on each request, and isolate EF Core data with one call on the DbContext you already have.
 date: 2026-10-03
-updated: 2026-10-04
+updated: 2027-01-01
 author: Oliver McNally
-versions: Tenantry 0.6, .NET 10, EF Core 10 and PostgreSQL 16
+versions: Tenantry 0.7, .NET 10, EF Core 10 and PostgreSQL 16
 tags: [dotnet, aspnetcore, efcore, multitenancy]
 next:
   label: Get started with Tenantry Core
@@ -95,7 +95,7 @@ builder.Services.AddTenantry<Guid>(tenant => tenant
     .CacheTenants()                                                 // five minutes by default
     .RequireTenantByDefault()
     .ValidateTenantAccessByClaim("org_id")                          // the caller belongs to it
-    .ValidateTenantActivity(t => t.As<OrganisationTenant>().IsActive));
+    .ValidateTenantActivity(t => t is OrganisationTenant { IsActive: true }));
 ```
 
 ```csharp
@@ -143,6 +143,20 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 No table changes and no data moves: your next migration changes only the model snapshot. The setter can be private,
 because Tenantry sets `TenantId` on insert, and the compiler then finds the code that used to set `OrganisationId` by
 hand.
+
+A table with no such column, such as order lines that only name their order, needs one. The migration adds it with a
+default value, which every existing row then holds and no tenant has, so no organisation sees those rows until you assign
+them. Do that in the same migration, after the `AddColumn`:
+
+```csharp
+// Each line belongs to its order's organisation.
+migrationBuilder.Sql("""
+    UPDATE "OrderLines" SET "TenantId" =
+        (SELECT "OrganisationId" FROM "Orders" WHERE "Orders"."Id" = "OrderLines"."OrderId")
+    """);
+```
+
+Then count the rows that name no organisation, before you release: there should be none.
 
 ## 4. One call on the context
 
@@ -201,7 +215,10 @@ The isolation is in EF Core, not in the database:
 - SQL you send yourself with `SqlQuery` or `ExecuteSql` is not seen. Add the tenant to it yourself. `FromSql` on a
   tenant entity is filtered like any other query on it.
 - `IgnoreQueryFilters()` turns the tenant filter off for that query, for administrators' reports. On EF Core 10,
-  `IgnoreQueryFilters([TenantryQueryFilters.Tenant])` keeps your other filters.
+  `IgnoreQueryFilters([TenantryQueryFilters.Tenant])` keeps your other filters. The build warns at both calls
+  (TNY1002). In the report, which reads every organisation on purpose, put
+  `#pragma warning disable TNY1002 // the admin report reads every organisation's orders` before the query and
+  `#pragma warning restore TNY1002` after it.
 - A context whose options do not call `UseTenantry()` is not isolated.
 - Anything that reaches the database directly is not checked. If that matters, add row-level security in the
   database, or give each tenant a database of its own.

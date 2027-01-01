@@ -5,17 +5,20 @@ import { highlight } from 'fumadocs-core/highlight';
 import { Button } from '@/components/ui/button';
 import { GithubIcon } from '@/components/icons/github-icon';
 import { latestDocsVersion } from '@/lib/docs-versions';
+import { V1_NOT_BEFORE } from '@/constants/dotnet-support';
 
 // From Tenantry Core's README and getting-started guide, with the access check that guide asks for in production
-// (docs/access-control.md): a header alone lets any caller name any tenant.
-const SNIPPET = `builder.Services.AddTenantry<Guid>(tenant => tenant
-    .ResolveFromHeader("X-Tenant-Id")           // names the tenant
-    .ValidateTenantAccessByClaim("tenant_id")   // the user may use it
-    .UseInMemoryStore(tenants));                // lists the tenants
+// (docs/access-control.md): a header alone lets any caller name any tenant. The store's comment says the in-memory
+// store is for development, as the guide does, so the snippet does not read as a production setup; the Registry
+// section below shows a store of your own.
+export const HERO_SNIPPET = `builder.Services.AddTenantry<Guid>(tenant => tenant
+    .ResolveFromHeader("X-Tenant-Id")          // names it
+    .ValidateTenantAccessByClaim("tenant_id")  // checks access
+    .UseInMemoryStore(tenants));               // development
 
 builder.Services.AddDbContext<AppDbContext>(options => options
     .UseSqlServer(connectionString)
-    .UseTenantry());                            // isolates the data
+    .UseTenantry());                           // isolates data
 
 // Tenant-owned: stamped on insert, filtered in every query.
 public class Order : ITenantEntity<Guid>
@@ -27,7 +30,7 @@ public class Order : ITenantEntity<Guid>
 // Highlighted once and cached: highlighting reads the clock (Date.now()), which prerendering refuses otherwise.
 async function highlightedSnippet() {
   'use cache';
-  return highlight(SNIPPET, {
+  return highlight(HERO_SNIPPET, {
     lang: 'csharp',
     theme: 'github-dark-default',
   });
@@ -46,29 +49,36 @@ export async function HeroSection() {
       />
       <div
         className={
-          'relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-16 md:px-8 md:pt-24 lg:grid-cols-[1.05fr_1fr]'
+          'relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-16 md:px-8 md:pt-24 lg:grid-cols-[1fr_1.15fr]'
         }
       >
         <div className={'flex flex-col items-start'}>
-          <span
+          {/* 1.0 comes no earlier than this date: the compatibility guide explains it. */}
+          <Link
+            href={'/docs/core/compatibility#net-versions'}
             className={
-              'inline-flex items-center gap-2 rounded-full border border-accent-foreground/15 bg-accent px-3 py-1 text-xs font-medium text-accent-foreground'
+              'inline-flex items-center gap-2 rounded-full border border-accent-foreground/15 bg-accent px-3 py-1 text-xs font-medium text-accent-foreground hover:underline'
             }
           >
-            Beta · {latestDocsVersion.version} · 1.0 not before November 2027
-          </span>
+            Version {latestDocsVersion.version} · 1.0 not before {V1_NOT_BEFORE}
+          </Link>
           <h1
             className={
               'mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]'
             }
           >
-            <span className={'text-link'}>Fail-closed tenant isolation</span> for your existing ASP.NET Core and EF Core
-            apps
+            {/* Each hyphenated word kept on one line: a break after its hyphen reads as a split word. */}
+            <span className={'text-link'}>
+              <span className={'whitespace-nowrap'}>Fail-closed</span>{' '}
+              <span className={'whitespace-nowrap'}>multi-tenancy</span>
+            </span>{' '}
+            for your existing ASP.NET Core and EF Core apps
           </h1>
           <p className={'mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground'}>
-            One call on the DbContext you already have isolates its data, with no base class, and Tenantry reads tenants
-            from where your application keeps them. With no tenant, queries return nothing, and a forged tenant key
-            changes no rows.
+            Call options.UseTenantry() on the DbContext you already have, with no base class. Queries on tenant-owned
+            entities return only the current tenant’s rows, and every update and delete checks the tenant stored in the
+            row, so one aimed at another tenant’s row changes nothing and throws. With no tenant, those queries return
+            nothing and, by default, saves of those entities are refused.
           </p>
           <div className={'mt-8 flex flex-wrap items-center gap-3'}>
             <Button asChild size={'lg'}>
@@ -86,6 +96,9 @@ export async function HeroSection() {
               </Link>
             </Button>
           </div>
+          <p className={'mt-4 text-sm text-muted-foreground'}>
+            Core is open source (Apache-2.0) and free for commercial use.
+          </p>
         </div>
 
         <figure

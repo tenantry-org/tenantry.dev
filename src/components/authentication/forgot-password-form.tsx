@@ -4,26 +4,33 @@ import { FormEvent, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/components/ui/use-toast';
+import { FORM_ERROR_ID, FormError } from '@/components/authentication/form-error';
 import { requestPasswordReset } from '@/app/forgot-password/actions';
+import { useCaptcha } from '@/components/authentication/captcha';
 
 interface Props {
   /** Shown above the form, such as when a reset link has expired. */
   notice?: string;
+  /** Whether the link finishes a sign-up whose confirmation link could not sign the customer in. */
+  signup?: boolean;
 }
 
-export function ForgotPasswordForm({ notice }: Props) {
-  const { toast } = useToast();
+export function ForgotPasswordForm({ notice, signup }: Props) {
+  const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const captcha = useCaptcha();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     startTransition(async () => {
-      const result = await requestPasswordReset(email);
-      if ('error' in result) toast({ description: result.error, variant: 'destructive' });
-      else setSentTo(email);
+      const result = await requestPasswordReset(email, captcha.token ?? undefined, signup);
+      if ('error' in result) {
+        setError(result.error);
+        captcha.reset();
+      } else setSentTo(email);
     });
   }
 
@@ -55,11 +62,19 @@ export function ForgotPasswordForm({ notice }: Props) {
           id={'email'}
           autoComplete={'username'}
           required={true}
+          aria-describedby={error ? FORM_ERROR_ID : undefined}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
       </div>
-      <Button type={'submit'} className={'w-full'} disabled={pending} aria-busy={pending}>
+      {captcha.element}
+      <FormError message={error} />
+      <Button
+        type={'submit'}
+        className={'w-full'}
+        disabled={pending || (captcha.required && !captcha.token)}
+        aria-busy={pending}
+      >
         {pending ? 'Sending…' : 'Send reset link'}
       </Button>
     </form>

@@ -1,7 +1,8 @@
 import { generateKeyPairSync, KeyObject } from 'crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '@/lib/public-config';
-import { PRODUCTION_LICENCE_PUBLIC_KEY, validateServerConfig } from './server-config';
+import { PRODUCTION_LICENCE_PUBLIC_KEY } from '../../../scripts/production-environment.mjs';
+import { PRODUCTION_SUPABASE_URL, validateServerConfig } from './server-config';
 
 // Stand-ins for the two environments' licence keypairs: the "production" public key is passed to the
 // validator in place of the real embedded one, whose private half never leaves the production secret store.
@@ -18,18 +19,14 @@ const sandboxKey = keypair();
 function environment(paddleEnvironment: 'sandbox' | 'production', overrides: Record<string, string | undefined> = {}) {
   return {
     NEXT_PUBLIC_PADDLE_ENV: paddleEnvironment,
-    NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL:
+      paddleEnvironment === 'production' ? PRODUCTION_SUPABASE_URL : 'https://project.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon',
     SUPABASE_SERVICE_ROLE_KEY: 'service',
     PADDLE_API_KEY: 'paddle',
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: 'test_client_token',
     PADDLE_NOTIFICATION_WEBHOOK_SECRET: 'webhook',
     CRON_SECRET: 'cron',
-    GITHUB_ORG: paddleEnvironment === 'production' ? 'tenantry-org' : 'tenantry-sandbox',
-    GITHUB_TEAM: 'pro-customers',
-    GITHUB_APP_ID: '1',
-    GITHUB_APP_PRIVATE_KEY: 'app-key',
-    GITHUB_APP_INSTALLATION_ID: '2',
     PADDLE_PRO_PRODUCT_ID: 'pro_01',
     NEXT_PUBLIC_PADDLE_PRICE_MONTHLY: 'pri_01month',
     NEXT_PUBLIC_PADDLE_PRICE_YEARLY: 'pri_01year',
@@ -59,7 +56,7 @@ describe('validateServerConfig', () => {
 
     expect(config).toEqual({
       siteUrl: 'https://tenantry.dev',
-      supabase: { url: 'https://project.supabase.co', anonKey: 'anon', serviceRoleKey: 'service' },
+      supabase: { url: PRODUCTION_SUPABASE_URL, anonKey: 'anon', serviceRoleKey: 'service' },
       paddle: {
         environment: 'production',
         clientToken: 'test_client_token',
@@ -69,29 +66,60 @@ describe('validateServerConfig', () => {
         proProductId: 'pro_01',
       },
       checkoutEnabled: false,
-      github: {
-        org: 'tenantry-org',
-        team: 'pro-customers',
-        app: { appId: '1', privateKey: 'app-key', installationId: '2' },
-      },
+      turnstileSiteKey: null,
       licenceSigningKey: expect.any(KeyObject),
       provisioning: 'manual',
       email: { resendApiKey: 'resend', from: 'Tenantry <hello@tenantry.dev>', replyTo: 'support@tenantry.dev' },
       alertEmail: 'ops@tenantry.dev',
       cronSecret: 'cron',
+      heartbeats: { jobs: null, reconcile: null },
+      feedPublishKeySha256: null,
+      feedPublishActors: [],
     });
     expect(config.licenceSigningKey.export({ type: 'pkcs8', format: 'pem' })).toBe(productionKey.pem);
-    expect([config, config.paddle, config.paddle.prices, config.github.app, config.email].every(Object.isFrozen)).toBe(
-      true,
-    );
+    expect([config, config.paddle, config.paddle.prices, config.email].every(Object.isFrozen)).toBe(true);
     expect(validateServerConfig(environment('sandbox'), productionKey.spki).paddle.environment).toBe('sandbox');
+  });
+
+  it('takes the heartbeat monitors, which are optional, and never prints an address', () => {
+    const url = 'https://beat.example/secret';
+
+    expect(
+      validateServerConfig(environment('sandbox', { HEARTBEAT_URL_JOBS: url }), productionKey.spki).heartbeats,
+    ).toEqual({ jobs: url, reconcile: null });
+    expect(problems(environment('sandbox', { HEARTBEAT_URL_RECONCILE: 'http://beat.example/secret' }))).toEqual([
+      'HEARTBEAT_URL_RECONCILE must be the https address the heartbeat monitor gives',
+    ]);
+  });
+
+  it('takes the hash of the feed publish key, which is optional', () => {
+    const hash = 'E8D9F85FC129E2165C7C8BB1D8878428335D12491F89D98092C91B11F7331788';
+
+    expect(
+      validateServerConfig(environment('sandbox', { FEED_PUBLISH_KEY_SHA256: hash }), productionKey.spki)
+        .feedPublishKeySha256,
+    ).toBe(hash.toLowerCase());
+    expect(problems(environment('sandbox', { FEED_PUBLISH_KEY_SHA256: 'publish-key' }))).toEqual([
+      expect.stringContaining('FEED_PUBLISH_KEY_SHA256 must be the hex SHA-256'),
+    ]);
+  });
+
+  it('takes the logins that may publish from a release run, separated by commas', () => {
+    expect(
+      validateServerConfig(
+        environment('sandbox', { FEED_PUBLISH_ACTORS: ' olliejm, release-bot ,' }),
+        productionKey.spki,
+      ).feedPublishActors,
+    ).toEqual(['olliejm', 'release-bot']);
+    expect(problems(environment('sandbox', { FEED_PUBLISH_ACTORS: 'olliejm, tenantry-org/release, -x' }))).toEqual([
+      'FEED_PUBLISH_ACTORS must be GitHub logins separated by commas; these are not: tenantry-org/release, -x',
+    ]);
   });
 
   it('throws for a misconfigured production environment, listing every problem', () => {
     const env = environment('production', {
       NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: undefined,
-      GITHUB_ORG: undefined,
-      GITHUB_TEAM: ' ',
+      CRON_SECRET: ' ',
       PADDLE_PRO_PRODUCT_ID: undefined,
       LICENCE_SIGNING_PRIVATE_KEY: sandboxKey.pem,
       RESEND_API_KEY: undefined,
@@ -102,8 +130,7 @@ describe('validateServerConfig', () => {
     expect(problems(env)).toEqual([
       expect.stringContaining('NEXT_PUBLIC_PADDLE_CLIENT_TOKEN is not set'),
       expect.stringContaining('PADDLE_PRO_PRODUCT_ID is not set'),
-      expect.stringContaining('GITHUB_ORG is not set'),
-      expect.stringContaining('GITHUB_TEAM is not set'),
+      expect.stringContaining('CRON_SECRET is not set'),
       expect.stringContaining('is not the production key'),
       expect.stringContaining('RESEND_API_KEY is not set'),
     ]);
@@ -156,6 +183,11 @@ describe('validateServerConfig', () => {
     const provisioning = (mode: string | undefined) =>
       validateServerConfig(environment('sandbox', { PROVISIONING_MODE: mode }), productionKey.spki).provisioning;
 
+    const onSale = { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true' };
+    const unset = expect.stringContaining('PROVISIONING_MODE is not set while checkout is on');
+    expect(problems(environment('production', onSale))).toContainEqual(unset);
+    expect(problems(environment('production', { ...onSale, PROVISIONING_MODE: 'manual' }))).not.toContainEqual(unset);
+    expect(problems(environment('sandbox', onSale))).toEqual([]);
     expect(provisioning(undefined)).toBe('manual');
     expect(provisioning(' Manual ')).toBe('manual');
     expect(provisioning(' Auto ')).toBe('auto');
@@ -188,16 +220,26 @@ describe('validateServerConfig', () => {
     expect(siteUrl('http://localhost:3000')).toBe('http://localhost:3000');
   });
 
-  it("keeps a sandbox server off production's GitHub org and database", () => {
-    expect(problems(environment('sandbox', { GITHUB_ORG: 'Tenantry-Org' }))).toEqual([
-      expect.stringContaining("GITHUB_ORG is production's org"),
-    ]);
+  it("keeps a sandbox server off production's database", () => {
     expect(
       problems(environment('sandbox', { NEXT_PUBLIC_SUPABASE_URL: 'https://xoqqgenzhqefyeyzahim.supabase.co/' })),
     ).toEqual([expect.stringContaining("NEXT_PUBLIC_SUPABASE_URL is production's database")]);
     expect(
       problems(environment('production', { NEXT_PUBLIC_SUPABASE_URL: 'https://xoqqgenzhqefyeyzahim.supabase.co' })),
     ).toEqual([]);
+  });
+
+  it("keeps a production server on production's own database and site", () => {
+    expect(problems(environment('production', { NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co' }))).toEqual([
+      expect.stringContaining("NEXT_PUBLIC_SUPABASE_URL must be production's database"),
+    ]);
+    expect(problems(environment('production', { NEXT_PUBLIC_SITE_URL: 'https://sandbox.tenantry.dev' }))).toEqual([
+      expect.stringContaining('NEXT_PUBLIC_SITE_URL must be https://tenantry.dev in production'),
+    ]);
+    expect(problems(environment('production', { NEXT_PUBLIC_SITE_URL: 'https://tenantry-site.vercel.app' }))).toEqual([
+      expect.stringContaining('NEXT_PUBLIC_SITE_URL must be https://tenantry.dev in production'),
+    ]);
+    expect(problems(environment('production', { NEXT_PUBLIC_SITE_URL: 'https://tenantry.dev/' }))).toEqual([]);
   });
 
   it('needs the email settings and alert address only in production', () => {
@@ -232,7 +274,7 @@ describe('validateServerConfig', () => {
   it('refuses to enable checkout in production while the legal entity has placeholders', () => {
     const placeholder = { name: '[COMPANY LEGAL NAME]', address: 'London', registration: 'England' };
     const complete = { name: 'Example Software Ltd', address: 'London', registration: 'England' };
-    const checkout = environment('production', { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true' });
+    const checkout = environment('production', { NEXT_PUBLIC_CHECKOUT_ENABLED: 'true', PROVISIONING_MODE: 'auto' });
 
     expect(() => validateServerConfig(checkout, productionKey.spki, placeholder)).toThrow(/legal entity/);
     expect(validateServerConfig(checkout, productionKey.spki, complete).checkoutEnabled).toBe(true);
@@ -259,8 +301,8 @@ describe('serverConfig', () => {
     const { serverConfig } = await import('./server-config');
 
     const config = serverConfig();
-    expect(config.github.org).toBe('tenantry-sandbox');
-    vi.stubEnv('GITHUB_ORG', undefined);
+    expect(config.paddle.proProductId).toBe('pro_01');
+    vi.stubEnv('PADDLE_PRO_PRODUCT_ID', undefined);
     expect(serverConfig()).toBe(config);
   });
 

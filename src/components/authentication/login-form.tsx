@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { login } from '@/app/login/actions';
 import { FormEvent, useState, useTransition } from 'react';
 import { AuthenticationForm } from '@/components/authentication/authentication-form';
-import { useToast } from '@/components/ui/use-toast';
+import { FormError } from '@/components/authentication/form-error';
+import { useCaptcha } from '@/components/authentication/captcha';
 
 interface Props {
   /** Shown above the form, such as after a sign-in link that could not be completed. */
@@ -15,18 +16,21 @@ interface Props {
 }
 
 export function LoginForm({ notice, next }: Props) {
-  const { toast } = useToast();
+  const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, startTransition] = useTransition();
+  const captcha = useCaptcha();
 
   function handleLogin(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     startTransition(async () => {
       // On success the action redirects, and the button stays pending until the next page shows.
-      const data = await login({ email, password }, next);
+      const data = await login({ email, password, captchaToken: captcha.token ?? undefined }, next);
       if (data?.error) {
-        toast({ description: 'Invalid email or password', variant: 'destructive' });
+        setError(data.error);
+        captcha.reset();
       }
     });
   }
@@ -40,8 +44,16 @@ export function LoginForm({ notice, next }: Props) {
         onEmailChange={(email) => setEmail(email)}
         password={password}
         onPasswordChange={(password) => setPassword(password)}
+        hasError={error !== null}
       />
-      <Button type={'submit'} className={'w-full'} disabled={pending} aria-busy={pending}>
+      {captcha.element}
+      <FormError message={error} />
+      <Button
+        type={'submit'}
+        className={'w-full'}
+        disabled={pending || (captcha.required && !captcha.token)}
+        aria-busy={pending}
+      >
         {pending ? 'Logging in…' : 'Log in'}
       </Button>
       <Link href={'/forgot-password'} className={'text-center text-sm text-link hover:underline'}>

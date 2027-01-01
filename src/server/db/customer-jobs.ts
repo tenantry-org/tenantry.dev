@@ -6,8 +6,7 @@ import { errorMessage } from '@/lib/errors';
 /**
  * The customer jobs (`customer_jobs`, supabase/migrations/20261002120000_baseline.sql): the work that changes a
  * customer's access, which the worker (jobs/worker.ts) runs one customer at a time, in order. A job is a verified
- * Paddle notification, a reconcile of one customer, or a lease: a turn held by work outside the worker
- * (jobs/customer-lease.ts), so that none of the customer's other jobs runs meanwhile.
+ * Paddle notification or a reconcile of one customer.
  */
 
 /**
@@ -18,6 +17,7 @@ export type PaddleEventJson = {
   event_id: string;
   event_type: string;
   occurred_at: string;
+  notification_id: string;
   data: { [key: string]: Json | undefined };
 };
 
@@ -25,10 +25,13 @@ export type PaddleEventJson = {
 export type Job = { id: string; attempts: number } & (
   | { kind: 'paddle_event'; customerId: string | null; event: PaddleEventJson }
   | { kind: 'reconcile'; customerId: string }
-  | { kind: 'lease'; customerId: string }
 );
 
-/** Attempts before a job is marked failed. With the backoff below they span about 8 hours. */
+/**
+ * Attempts before a job is marked failed. The waits below add up to about six hours, and a due job runs only when
+ * something drains the jobs (a webhook, /api/jobs or the daily reconcile run), so with the daily run alone they can
+ * take days.
+ */
 export const MAX_ATTEMPTS = 12;
 
 /** Minutes to wait before the next attempt: doubling from one minute, capped at an hour. */
@@ -45,8 +48,28 @@ export function eventCustomerId(event: PaddleEventJson): string | null {
 }
 
 /**
- * Stores a verified Paddle event as a job. Returns false if it was already stored: its id is Paddle's event id, so
- * a duplicate delivery, even a concurrent one, is a no-op (`INSERT … ON CONFLICT DO NOTHING`).
+ * The notification as it is stored: a transaction's payment attempts lose their `method_details` (the card's type, last
+ * four digits, expiry and cardholder name, or a PayPal address), which nothing here reads and the privacy policy says
+ * the site keeps no payment-card details. Each attempt stays, with `method_details: null`, which the Paddle SDK reads
+ * as an attempt without details, so the job still parses (Webhooks.fromJson needs `payments` to be a list).
+ */
+export function withoutPaymentMethods(event: PaddleEventJson): PaddleEventJson {
+  const payments = event.data?.payments;
+  if (!Array.isArray(payments)) return event;
+
+  const attempts = payments.map((attempt) =>
+    attempt !== null && typeof attempt === 'object' && !Array.isArray(attempt)
+      ? { ...attempt, method_details: null }
+      : attempt,
+  );
+  return { ...event, data: { ...event.data, payments: attempts } };
+}
+
+/**
+ * Stores a verified Paddle notification as a job, without its payment method details (`withoutPaymentMethods`).
+ * Returns false if it was already stored: its id is Paddle's notification id, so a retried delivery of the same
+ * notification, even a concurrent one, is a no-op (`INSERT … ON CONFLICT DO NOTHING`). A replay from Paddle is a new
+ * notification of the same event, so it is stored and runs again.
  */
 export async function enqueuePaddleEvent(event: PaddleEventJson): Promise<boolean> {
   const supabase = createServiceRoleClient();
@@ -54,12 +77,12 @@ export async function enqueuePaddleEvent(event: PaddleEventJson): Promise<boolea
     .from('customer_jobs')
     .upsert(
       {
-        id: event.event_id,
+        id: event.notification_id,
         kind: 'paddle_event',
         customer_id: eventCustomerId(event),
         occurred_at: event.occurred_at,
         event_type: event.event_type,
-        payload: event,
+        payload: withoutPaymentMethods(event),
       },
       { onConflict: 'id', ignoreDuplicates: true },
     )
@@ -71,28 +94,27 @@ export async function enqueuePaddleEvent(event: PaddleEventJson): Promise<boolea
 }
 
 /**
- * Queues a reconcile job for each customer, as of `at`: it runs after their jobs that occurred before. The job's id
- * includes `at`, so queueing the same customers again for the same `at` adds nothing.
+ * Queues a reconcile job for each customer, as of `at`: it runs after their jobs that occurred before. A customer
+ * whose reconcile job from an earlier run is still pending gets no second one (`enqueue_reconcile_jobs`), so jobs a
+ * run does not reach do not pile up.
  */
 export async function enqueueReconcileJobs(customerIds: string[], at: Date): Promise<void> {
   if (customerIds.length === 0) return;
 
-  const occurredAt = at.toISOString();
   const supabase = createServiceRoleClient();
-  const { error } = await supabase.from('customer_jobs').upsert(
-    customerIds.map((customerId) => ({
-      id: `reconcile_${customerId}_${occurredAt}`,
-      kind: 'reconcile',
-      customer_id: customerId,
-      occurred_at: occurredAt,
-    })),
-    { onConflict: 'id', ignoreDuplicates: true },
-  );
+  const { error } = await supabase.rpc('enqueue_reconcile_jobs', {
+    p_customer_ids: customerIds,
+    p_occurred_at: at.toISOString(),
+  });
 
   if (error) throw error;
 }
 
-/** Claims up to `limit` due jobs, at most one per customer, locking them for `lockSeconds`. */
+/**
+ * Claims up to `limit` due jobs, at most one per customer, locking them for `lockSeconds`. Paddle events, and a
+ * reconcile job that one of its customer's events waits for, come before other reconcile jobs, so a new event does not
+ * wait behind a reconcile run (`claim_customer_jobs`).
+ */
 export async function claimJobs(limit: number, lockSeconds: number): Promise<Job[]> {
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase.rpc('claim_customer_jobs', { p_limit: limit, p_lock_seconds: lockSeconds });
@@ -102,7 +124,7 @@ export async function claimJobs(limit: number, lockSeconds: number): Promise<Job
   return (data ?? []).map(toJob);
 }
 
-// customer_jobs_shape_check guarantees what each kind has: a Paddle event its body, the others a customer.
+// customer_jobs_shape_check guarantees what each kind has: a Paddle event its body, a reconcile job a customer.
 function toJob(row: Tables<'customer_jobs'>): Job {
   const { id, attempts } = row;
 
@@ -110,8 +132,7 @@ function toJob(row: Tables<'customer_jobs'>): Job {
     case 'paddle_event':
       return { id, attempts, kind: 'paddle_event', customerId: row.customer_id, event: row.payload as PaddleEventJson };
     case 'reconcile':
-    case 'lease':
-      return { id, attempts, kind: row.kind, customerId: row.customer_id as string };
+      return { id, attempts, kind: 'reconcile', customerId: row.customer_id as string };
     default:
       throw new Error(`Job ${id} is of an unknown kind: ${row.kind}`);
   }
@@ -148,6 +169,39 @@ export async function retryJob(job: Job, failure: unknown, now: Date = new Date(
   return giveUp ? 'failed' : 'retrying';
 }
 
+/** How many jobs of a kind that were stored before `cutoff` are still waiting to run. */
+export async function countPendingJobsBefore(kind: Job['kind'], cutoff: Date): Promise<number> {
+  const supabase = createServiceRoleClient();
+  const { error, count } = await supabase
+    .from('customer_jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('kind', kind)
+    .eq('status', 'pending')
+    .lt('created_at', cutoff.toISOString());
+
+  if (error) throw error;
+
+  return count ?? 0;
+}
+
+/**
+ * Deletes the jobs that were done before `cutoff` and returns how many. A Paddle event's job holds the notification,
+ * with the customer's name and email in a customer event, and nothing reads a job once it is done: the claim takes only
+ * pending ones. A failed job stays until someone deals with it.
+ */
+export async function deleteDoneJobsBefore(cutoff: Date): Promise<number> {
+  const supabase = createServiceRoleClient();
+  const { error, count } = await supabase
+    .from('customer_jobs')
+    .delete({ count: 'exact' })
+    .eq('status', 'done')
+    .lt('processed_at', cutoff.toISOString());
+
+  if (error) throw error;
+
+  return count ?? 0;
+}
+
 /**
  * Makes a customer's waiting jobs due now, for when the event they were waiting on (typically customer.created,
  * needed by their subscription events) has just been applied.
@@ -161,31 +215,6 @@ export async function releaseWaitingJobs(customerId: string): Promise<void> {
     .eq('customer_id', customerId)
     .eq('status', 'pending')
     .gt('next_attempt_at', now);
-
-  if (error) throw error;
-}
-
-/**
- * Takes the customer's lease for `seconds` (`acquire_customer_lease`): a locked job that keeps the worker from
- * starting their other jobs. Returns its id, or null while one of their jobs is running or another lease is held.
- */
-export async function acquireCustomerLease(customerId: string, seconds: number): Promise<string | null> {
-  const supabase = createServiceRoleClient();
-  const { data, error } = await supabase.rpc('acquire_customer_lease', {
-    p_customer_id: customerId,
-    p_seconds: seconds,
-  });
-
-  if (error) throw error;
-
-  // The function returns null when the customer is busy; generated return types are never nullable.
-  return (data as string | null) ?? null;
-}
-
-/** Releases a lease taken by acquireCustomerLease (`release_customer_lease`). */
-export async function releaseCustomerLease(leaseId: string): Promise<void> {
-  const supabase = createServiceRoleClient();
-  const { error } = await supabase.rpc('release_customer_lease', { p_lease_id: leaseId });
 
   if (error) throw error;
 }

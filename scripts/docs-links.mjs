@@ -105,12 +105,32 @@ export function headingIds(markdown) {
     }
     const text = heading[1]
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // a link or image: its text
-      .replace(/<[^>]+>/g, '') // HTML tags
-      .replace(/`([^`]*)`/g, '$1') // code: its text
-      .replace(/(\*\*|\*)(.+?)\1/g, '$2'); // emphasis
+      .replace(/`([^`]*)`|<[^>]+>/g, (_, code) => code ?? '') // code: its text, `<TKey>` included; an HTML tag: dropped
+      .replace(/(\*\*|\*)(.+?)\1/g, '$2') // emphasis
+      .trim();
     ids.add(slugger.slug(text));
   }
   return ids;
+}
+
+/**
+ * One product's page (`group`) with its links into the other product's docs that have no target there corrected: to the
+ * page without the heading, or to the product's own page when that is gone too. For a version whose Core and Pro docs
+ * are of different minors, whose links were written for each other's own: they cannot be fixed in a released tag.
+ *
+ * @param {string} markdown
+ * @param {string} group
+ * @param {Map<string, Set<string>>} ids site path → the ids of the page's headings
+ * @param {string} base the path the docs version is served under
+ */
+export function retargetLinksToOtherGroup(markdown, group, ids, base) {
+  const other = `${base}/${group === 'core' ? 'pro' : 'core'}`;
+  return markdown.replace(/\]\(([^)\s#]+)(#[^)\s]*)?\)/g, (match, path, anchor = '') => {
+    const page = path.replace(/\/$/, '');
+    if (page !== other && !page.startsWith(`${other}/`)) return match;
+    if (!ids.has(page)) return `](${other})`;
+    return !anchor || ids.get(page).has(decodeURIComponent(anchor.slice(1))) ? match : `](${page})`;
+  });
 }
 
 /**

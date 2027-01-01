@@ -4,7 +4,16 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
-import { docsVersionOf, latestDocsVersion, slugsOutsidePublishedVersions } from '@/lib/docs-versions';
+import { JsonLd } from '@/components/shared/json-ld';
+import { docsBreadcrumbs } from '@/lib/structured-data';
+import { searchTitle, titleSuffix } from '@/lib/search-title';
+import {
+  docsVersionOf,
+  latestDocsVersion,
+  proDocsBehind,
+  slugsOutsidePublishedVersions,
+  slugsWithinVersion,
+} from '@/lib/docs-versions';
 import { markdownUrl } from '@/lib/docs-markdown';
 import { latestUrl } from '@/lib/docs-pages';
 
@@ -25,13 +34,22 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
 
   const MDX = page.data.body;
   const version = docsVersionOf(page.slugs);
+  const isPro = slugsWithinVersion(page.slugs)[0] === 'pro';
+  const olderPro = isPro ? proDocsBehind(version) : null;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
+      <JsonLd data={docsBreadcrumbs({ slugs: page.slugs, title: page.data.title ?? '', url: page.url })} />
       {!version.latest && (
         <Callout type={'warn'} title={`These are the docs for version ${version.version}`}>
           The latest release is {latestDocsVersion.version}.{' '}
           <Link href={latestUrl(page.slugs)}>Read this page in the latest docs</Link>.
+        </Callout>
+      )}
+      {olderPro && (
+        <Callout title={`These are the docs for Tenantry Pro ${olderPro}`}>
+          Tenantry Pro {version.version} is not released yet. Until it is, use Tenantry Core {olderPro} with Tenantry
+          Pro.
         </Callout>
       )}
       <DocsTitle>{page.data.title}</DocsTitle>
@@ -43,6 +61,15 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
       >
         View as Markdown
       </a>
+      {isPro && (
+        // The sidebar's GitHub link is Core's repository.
+        <a
+          href={'https://github.com/tenantry-org/tenantry-pro-docs'}
+          className={'-mt-2 w-fit text-sm text-fd-muted-foreground hover:text-fd-foreground'}
+        >
+          Pro’s samples on GitHub
+        </a>
+      )}
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>
@@ -59,9 +86,10 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const page = pageAt(params.slug);
 
   const version = docsVersionOf(page.slugs);
+  const slugs = slugsWithinVersion(page.slugs);
 
   return {
-    title: `${page.data.title}${version.latest ? '' : ` (v${version.version})`} | Tenantry docs`,
+    title: `${searchTitle(slugs) ?? page.data.title}${version.latest ? '' : ` (v${version.version})`} | ${titleSuffix(slugs)}`,
     description: page.data.description,
     // Search engines should send readers to the latest docs, not an older version's copy of the page. The page's
     // Markdown is its alternate for AI agents.

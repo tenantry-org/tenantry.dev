@@ -8,18 +8,20 @@ export type PaddleSettings = Pick<InitializePaddleOptions, 'eventCallback' | 'ch
 export type PaddleState = { status: 'loading' } | { status: 'ready'; paddle: Paddle } | { status: 'failed' };
 
 /**
- * Loads Paddle.js and initialises it for this environment when the component mounts. `settings` is called then, in
+ * Loads Paddle.js and initialises it for this environment when the component mounts or, with `wanted` false, once it is
+ * true: Paddle's script comes from its servers and can set cookies, so a page that can do without it waits until the
+ * visitor asks for something that needs it. `settings` is called then, in
  * the browser, so it can use `window`; later renders do not re-initialise, and neither does a page shown again after
  * navigating back (Next.js keeps it in an Activity and re-runs its effects). The state is 'failed' when Paddle.js
  * does not load, for example when a content blocker stops its script, so the page can say so instead of waiting.
  */
-export function usePaddle(settings: () => PaddleSettings = () => ({})): PaddleState {
+export function usePaddle(settings: () => PaddleSettings = () => ({}), wanted = true): PaddleState {
   const [state, setState] = useState<PaddleState>({ status: 'loading' });
   const initialSettings = useRef(settings);
   const loaded = useRef(false);
 
   useEffect(() => {
-    if (loaded.current) return;
+    if (!wanted || loaded.current) return;
     let current = true;
 
     void loadPaddle(initialSettings.current).then((result) => {
@@ -31,7 +33,7 @@ export function usePaddle(settings: () => PaddleSettings = () => ({})): PaddleSt
     return () => {
       current = false;
     };
-  }, []);
+  }, [wanted]);
 
   return state;
 }

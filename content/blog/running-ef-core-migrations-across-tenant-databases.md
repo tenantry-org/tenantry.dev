@@ -2,8 +2,9 @@
 title: Running EF Core migrations across tenant databases
 description: With a database per tenant, every release has to migrate every tenant's database. What a hand-written loop gets wrong, and how Tenantry Pro runs it as a deployment step.
 date: 2026-10-03
+updated: 2026-10-05
 author: Oliver McNally
-versions: Tenantry 0.6, .NET 10 and EF Core 10
+versions: Tenantry 0.7, .NET 10, EF Core 10 and PostgreSQL 16
 tags: [dotnet, efcore, multitenancy, devops]
 next:
   label: Read the tenant migrations guide
@@ -14,7 +15,8 @@ With one shared database, a release applies its EF Core migrations once, with `d
 migration bundle. With a database or schema per tenant, it has to apply them to every tenant's database or schema, and
 those tools update one database per run.
 
-This post looks at what that takes, first by hand and then with Tenantry Pro's migration runner.
+This post looks at what that takes, first by hand and then with the migration runner of [Tenantry Pro](/pro), the
+paid subscription built on the free, open-source Tenantry Core.
 
 ## The loop most applications start with
 
@@ -68,10 +70,11 @@ migrations and exits:
 
 ```csharp
 await using var app = builder.Build();   // disposing it at exit writes out the last log messages
+app.UseTenantry();                       // without it, the host refuses to start serving requests
 
 // dotnet MyApp.dll migrate-tenants
 if (await app.RunTenantMigrationsIfRequestedAsync(args) is { } exitCode)
-    return exitCode;   // 1 if any database failed, which fails the deployment step
+    return exitCode;   // not 0 if any database failed, which fails the deployment step
 
 await app.RunAsync();
 return 0;
@@ -90,16 +93,17 @@ Cancelling abandons the databases in progress and starts no more; those already 
 From code, `ITenantMigrationRunner<TKey>` returns the report, and can report each database as it completes:
 
 ```csharp
-var report = await migrations.MigrateAllAsync(
-    new Progress<MigrationResult<string>>(r => Console.WriteLine(
+var report = await migrations.MigrateAsync(
+    progress: new Progress<MigrationResult<string>>(r => Console.WriteLine(
         $"{r.Database}: {(r.Succeeded ? $"{r.AppliedMigrations.Count} applied" : r.Error!.Message)}")),
-    ct);
+    cancellationToken: ct);
 
 Console.WriteLine($"{report.Succeeded} of {report.Total} databases migrated");
 ```
 
 Each result names its tenants, its database and schema, its duration, the exception if it failed, and the migrations
-this run applied. A migration another process applied first is not counted.
+added to its history during the run. A migration another process applied first is not counted, but when two runs
+migrate the same database at once, a migration may be listed by either run, or by both.
 
 ### How many at once
 
@@ -123,7 +127,8 @@ migration health check reports the same, for your monitoring.
 ### New tenants
 
 Provisioning a tenant runs the same migrations as one of its steps, after creating the database or schema and before
-your seeders, so a new tenant starts on the current schema. See [tenant lifecycle](/docs/pro/tenant-lifecycle).
+your own provisioning steps, such as seeding, so a new tenant starts on the current schema. See
+[tenant lifecycle](/docs/pro/tenant-lifecycle).
 
 ### A schema per tenant
 

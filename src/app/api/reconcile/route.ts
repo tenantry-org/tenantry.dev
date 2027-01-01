@@ -1,26 +1,31 @@
 import { reconcileEntitlements } from '@/server/billing/reconcile-entitlements';
+import { isCronRequest } from '@/server/config/cron-request';
 import { serverConfig } from '@/server/config/server-config';
+import { resendUnsentEmails } from '@/server/integrations/email/unsent';
+import { sendHeartbeat } from '@/server/integrations/heartbeat';
 
 // Reconciliation endpoint, wired for Vercel Cron (see vercel.json). Vercel invokes scheduled jobs with
 // a GET request and an `Authorization: Bearer <CRON_SECRET>` header it injects automatically when the
 // CRON_SECRET env var is set — so this works out of the box. Manual/external triggers can POST with the
 // same bearer secret. Reconciling runs as customer jobs (see reconcile-entitlements.ts), so it also retries
 // any job that failed. It reads the request's headers, so it is never prerendered.
-export const maxDuration = 60; // reconcile makes per-customer GitHub API calls; give it headroom
-
-function authorized(request: Request): boolean {
-  return request.headers.get('authorization') === `Bearer ${serverConfig().cronSecret}`;
-}
+export const maxDuration = 60; // reconcile asks Paddle for each customer's payments; give it headroom
 
 async function handle(request: Request) {
-  if (!authorized(request)) {
+  if (!isCronRequest(request)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    // Leaves headroom within maxDuration; jobs the drain does not reach run in later drains.
+    // The run starts no job once 45 seconds have passed since it began, so the one it is running has the rest of
+    // maxDuration to finish. Jobs it does not reach run in later drains.
     const result = await reconcileEntitlements({ budgetMs: 45_000 });
-    return Response.json({ status: 'ok', ...result });
+    const unsentEmails = await resendUnsentEmails();
+    if (!unsentEmails) await sendHeartbeat(serverConfig().heartbeats.reconcile);
+    return Response.json(
+      { status: unsentEmails ? 'emails not sent' : 'ok', ...result, unsentEmails },
+      { status: unsentEmails ? 500 : 200 },
+    );
   } catch (error) {
     console.error('Reconcile failed:', error);
     return Response.json({ error: 'Reconcile failed' }, { status: 500 });

@@ -6,6 +6,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import { Toaster } from '@/components/ui/toaster';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { SignUpCount } from '@/components/authentication/sign-up-count';
 import { VersionedSearchDialog } from '@/components/docs/versioned-search-dialog';
 import { SITE_ORIGIN } from '@/constants/site';
 
@@ -15,9 +16,9 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jet
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
-  title: 'Tenantry: tenant isolation for ASP.NET Core and EF Core',
+  title: 'Tenantry: multi-tenancy for ASP.NET Core and EF Core',
   description:
-    'Tenantry adds tenant isolation to an existing ASP.NET Core and EF Core application with one call on its DbContext, and reads tenants from where the application already keeps them. With no tenant, queries return nothing, and a forged tenant key changes no rows. Tenantry Pro adds the tenant in background jobs and messages, audit logging, and tenant onboarding, offboarding and migrations.',
+    'Multi-tenancy for existing ASP.NET Core and EF Core apps: one call on your DbContext scopes queries and saves to the current tenant. Core is Apache-2.0 and free for commercial use; Pro is a paid subscription.',
 };
 
 export const viewport: Viewport = {
@@ -45,6 +46,7 @@ export default function RootLayout({
         {/* Cookieless page views and real-user Core Web Vitals; both report only when deployed on Vercel. */}
         <Analytics />
         <SpeedInsights />
+        <SignUpCount />
       </body>
     </html>
   );

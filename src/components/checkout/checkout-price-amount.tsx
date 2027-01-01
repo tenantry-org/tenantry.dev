@@ -1,3 +1,4 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 import { Skeleton } from '@/components/ui/skeleton';
 import { CheckoutEventsData } from '@paddle/paddle-js/types/checkout/events';
 import { formatMoney } from '@/lib/paddle/format-money';

@@ -1,6 +1,6 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 import { CheckoutLineItems } from '@/components/checkout/checkout-line-items';
 import { CheckoutPriceContainer } from '@/components/checkout/checkout-price-container';
-import { CheckoutPriceAmount } from '@/components/checkout/checkout-price-amount';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Separator } from '@/components/ui/separator';
 import { CheckoutEventsData } from '@paddle/paddle-js/types/checkout/events';
@@ -17,11 +17,11 @@ export function PriceSection({ checkoutData }: Props) {
         <CheckoutLineItems checkoutData={checkoutData} />
       </div>
       <div className={'block md:hidden'}>
-        <CheckoutPriceAmount checkoutData={checkoutData} />
+        <CheckoutPriceContainer checkoutData={checkoutData} />
         <Separator className={'mt-6'} />
         <Accordion type="single" collapsible>
           <AccordionItem className={'border-none'} value="item-1">
-            <AccordionTrigger className={'text-muted-foreground no-underline!'}>Order summary</AccordionTrigger>
+            <AccordionTrigger className={'text-muted-foreground no-underline!'}>Subtotal and tax</AccordionTrigger>
             <AccordionContent className={'pb-0'}>
               <CheckoutLineItems checkoutData={checkoutData} />
             </AccordionContent>

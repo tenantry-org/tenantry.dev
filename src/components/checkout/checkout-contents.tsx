@@ -1,16 +1,21 @@
+// Derived from Paddle's paddle-nextjs-starter-kit (Apache-2.0) and modified: see NOTICE.
 'use client';
 
 import { PriceSection } from '@/components/checkout/price-section';
 import type { CheckoutEventsData } from '@paddle/paddle-js/types/checkout/events';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { track } from '@vercel/analytics';
 import { usePaddle } from '@/hooks/use-paddle';
+import { V1_NOT_BEFORE } from '@/constants/dotnet-support';
 
 interface Props {
   priceId: string;
   /** The signed-in buyer's email: the checkout is opened with it, and it cannot be changed there. */
   userEmail: string;
 }
+
+const LINK = 'text-link underline underline-offset-4';
 
 export function CheckoutContents({ priceId, userEmail }: Props) {
   const [checkoutData, setCheckoutData] = useState<CheckoutEventsData | null>(null);
@@ -33,6 +38,9 @@ export function CheckoutContents({ priceId, userEmail }: Props) {
         frameTarget: 'paddle-checkout-frame',
         frameInitialHeight: 450,
         frameStyle: 'width: 100%; background-color: transparent; border: none',
+        // No discount is offered, so the field for a discount code is hidden (it shows by default). Any discount would
+        // still count only as what was charged (entitlement-policy.ts).
+        showAddDiscounts: false,
         // Paddle needs an absolute URL; a relative one is rejected and the buyer is not redirected.
         successUrl: `${window.location.origin}/checkout/success`,
       },
@@ -58,7 +66,23 @@ export function CheckoutContents({ priceId, userEmail }: Props) {
         <div className={'w-full md:w-[360px] md:shrink-0'}>
           <PriceSection checkoutData={checkoutData} />
           <p className={'mt-6 text-sm text-muted-foreground'}>
-            Tenantry is in beta until 1.0, so a minor release can change the API. Each release says how to update.
+            Until 1.0, no earlier than {V1_NOT_BEFORE}, a minor release can change the API. Each release says how to
+            update.
+          </p>
+          <p className={'mt-3 text-sm text-muted-foreground'}>
+            Subscribing accepts the{' '}
+            <Link className={LINK} href={'/legal/terms'}>
+              Terms
+            </Link>{' '}
+            and the{' '}
+            <Link className={LINK} href={'/legal/eula'}>
+              Tenantry Pro EULA
+            </Link>
+            . You can ask for a full refund within 30 days of your first purchase (
+            <Link className={LINK} href={'/legal/refunds'}>
+              refund policy
+            </Link>
+            ).
           </p>
         </div>
         <div className={'min-w-0 flex-1'}>

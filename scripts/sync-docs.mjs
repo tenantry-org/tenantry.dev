@@ -5,7 +5,8 @@
  * Ingests the markdown docs authored in the Tenantry Core and Pro repos into `content/docs`, one tree per docs
  * version, preparing them for the Fumadocs render step:
  *   - injects frontmatter (`title` from the first H1, which is then removed from the body),
- *   - derives a short `description` from the first paragraph,
+ *   - takes each guide's `description` from its line in the docs folder's index (README.md), or else from its first
+ *     paragraph, and orders the sidebar as the index lists the guides,
  *   - rewrites relative `.md` links to clean docs paths (e.g. `(tenant-stores.md)` → `(tenant-stores)`),
  *   - adds the version's releases from each tag's CHANGELOG.md as the group's Changelog page (docs-changelog.mjs).
  * The pages are written as `.md`, which Fumadocs compiles as plain Markdown: braces and tags in a release's docs are
@@ -31,14 +32,35 @@ import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { changelogPage } from './docs-changelog.mjs';
-import { pageDescription } from './docs-description.mjs';
-import { brokenDocsLinks, linkApiTypes, relativeLinks, rewriteLinks } from './docs-links.mjs';
-import { basePath, compareMinors, oldestReleaseShown, readVersions, versionProblems } from './docs-versions.mjs';
-import { CHANGELOG_SINCE, docsProblem, fileAt, hasTag, partialClone, REPOSITORIES } from './docs-sources.mjs';
+import { guideIndex, orderPages, pageDescription } from './docs-description.mjs';
+import {
+  brokenDocsLinks,
+  headingIds,
+  linkApiTypes,
+  relativeLinks,
+  retargetLinksToOtherGroup,
+  rewriteLinks,
+} from './docs-links.mjs';
+import {
+  basePath,
+  compareMinors,
+  minorOf,
+  oldestReleaseShown,
+  readVersions,
+  versionProblems,
+} from './docs-versions.mjs';
+import { CHANGELOG_SINCE, docsProblem, fileAt, hasTag, partialClone, REPOSITORIES, tagDate } from './docs-sources.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const siteRoot = resolve(here, '..');
 const releaseBuild = Boolean(process.env.VERCEL || process.env.CI);
+
+// Links in released docs to a heading by a slug the site does not produce (a heading's inline code keeps its type
+// parameters, so `ITenantEntity<TKey>` is itenantentitytkey). Docs are read at their release tag, which cannot change:
+// the next release corrects the link, and an entry goes when that release's docs leave the site.
+const RELEASE_LINK_FIXES = {
+  'core@v0.7.0': [['/core/core-concepts#itenantentity', '/core/core-concepts#itenantentitytkey']],
+};
 
 const groups = [
   {
@@ -55,63 +77,7 @@ const groups = [
   },
 ];
 
-// Preferred ordering for the in-group nav; anything not listed falls in alphabetically afterwards.
-const PAGE_ORDER = [
-  'index',
-  'installation',
-  'getting-started',
-  'core-concepts',
-  'tenant-resolution',
-  'tenant-stores',
-  'database-per-tenant',
-  'schema-per-tenant',
-  'mixed-mode',
-  'database-providers',
-  'efcore-integration',
-  'efcore-advanced',
-  'aspnetcore-integration',
-  'per-tenant-options',
-  'authentication-per-tenant',
-  'aspnetcore-identity',
-  'caching',
-  'http-propagation',
-  'migration-orchestration',
-  'tenant-lifecycle',
-  'connection-string-encryption',
-  'background-jobs',
-  'non-http-hosts',
-  'hangfire',
-  'masstransit',
-  'quartz',
-  'rebus',
-  'audit-logging',
-  'health-checks',
-  'telemetry',
-  'diagnostics',
-  'analyzers',
-  'access-control',
-  'licensing',
-  'testing',
-  'ai-agents',
-  'aot-and-trimming',
-  'compatibility',
-  'troubleshooting',
-  'migrating-from-finbuckle',
-  'changelog',
-];
-
-function orderPages(slugs) {
-  return [...slugs].sort((a, b) => {
-    const ia = PAGE_ORDER.indexOf(a);
-    const ib = PAGE_ORDER.indexOf(b);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  });
-}
-
-function toFrontmatter(raw, group, source, dir, context) {
+function toFrontmatter(raw, group, source, dir, context, indexDescription) {
   const lines = raw.split('\n');
   let title = '';
   const body = [];
@@ -127,23 +93,30 @@ function toFrontmatter(raw, group, source, dir, context) {
     body.push(line);
   }
 
-  const description = pageDescription(body);
+  const description = indexDescription ?? pageDescription(body);
 
   const linked = dir === 'api' ? body.join('\n') : linkApiTypes(body.join('\n'), context.apiTypes);
   const rewritten = rewriteLinks(linked, group, source, dir, context.base).trimStart();
+  const fixed = (RELEASE_LINK_FIXES[`${group}@${source?.ref}`] ?? []).reduce(
+    (text, [from, to]) => text.replaceAll(`](${context.base}${from})`, `](${context.base}${to})`),
+    rewritten,
+  );
 
   const yamlTitle = title.replaceAll('"', String.raw`\"`);
   const yamlDesc = description.replaceAll('"', String.raw`\"`);
 
-  return `---\ntitle: "${yamlTitle}"\ndescription: "${yamlDesc}"\n---\n\n${rewritten}`;
+  const released = source?.date ? `released: "${source.date}"\n` : '';
+  return `---\ntitle: "${yamlTitle}"\ndescription: "${yamlDesc}"\n${released}---\n\n${fixed}`;
 }
 
-// Writes one folder's markdown pages as MDX and returns their slugs (README.md becomes the folder's index).
-function syncFolder(sourceDir, outDir, group, linkSource, dir, context) {
+// Writes one folder's markdown pages as MDX and returns their slugs (README.md becomes the folder's index), each with
+// the description `descriptions` has for it, if any.
+function syncFolder(sourceDir, outDir, group, linkSource, dir, context, descriptions = new Map()) {
   const slugs = [];
   for (const file of readdirSync(sourceDir).filter((f) => f.endsWith('.md'))) {
     const slug = file.toLowerCase() === 'readme.md' ? 'index' : file.replace(/\.md$/, '');
-    const content = toFrontmatter(readFileSync(join(sourceDir, file), 'utf8'), group.name, linkSource, dir, context);
+    const raw = readFileSync(join(sourceDir, file), 'utf8');
+    const content = toFrontmatter(raw, group.name, linkSource, dir, context, descriptions.get(slug));
     for (const link of relativeLinks(content))
       brokenLinks.push(`${context.version} ${group.name}/${dir ? `${dir}/` : ''}${file}: ${link}`);
     writeFileSync(join(outDir, `${slug}.md`), content);
@@ -202,15 +175,15 @@ function docsAt(dir, tag) {
 function syncChangelog(source, outDir, group, linkSource, context) {
   const file = join(source, '..', 'CHANGELOG.md');
   if (!existsSync(file)) {
-    if (compareMinors(context.version, CHANGELOG_SINCE[group.name]) < 0) return null;
-    const message = `no CHANGELOG.md for ${context.version} ${group.name}.`;
+    if (compareMinors(linkSource.minor, CHANGELOG_SINCE[group.name]) < 0) return null;
+    const message = `no CHANGELOG.md for ${linkSource.minor} ${group.name}.`;
     if (releaseBuild) fail(message);
     console.warn(`sync-docs: ${message}`);
     return null;
   }
   const page = changelogPage(readFileSync(file, 'utf8'), {
     product: group.title,
-    minor: context.version,
+    minor: linkSource.minor,
     fullChangelog: `${linkSource.repository}/blob/${linkSource.ref}/CHANGELOG.md`,
     // Nothing older than the group's first release sold, nor than the release the docs are of when that is older.
     from: oldestReleaseShown(group.name, context.tags[group.name]),
@@ -242,6 +215,8 @@ rmSync(docsRoot, { recursive: true, force: true });
 mkdirSync(docsRoot, { recursive: true });
 
 const folders = [];
+// The versions whose Core and Pro docs are of different minors, while Pro has not released in Core's.
+const mixed = [];
 for (const [index, entry] of versions.entries()) {
   const latest = index === 0;
   const base = basePath(versions, entry.version);
@@ -254,13 +229,17 @@ for (const [index, entry] of versions.entries()) {
     if (override) {
       if (releaseBuild) fail(`${group.envVar} is set; release builds publish only the pinned releases.`);
       const dir = resolve(override);
-      sources[group.name] = existsSync(dir) ? { dir, ref: 'master' } : { problem: `${dir} does not exist` };
+      sources[group.name] = existsSync(dir)
+        ? { dir, ref: 'master', minor: entry.version }
+        : { problem: `${dir} does not exist` };
       continue;
     }
     const tag = entry[group.name];
     const repository = repositories[group.name];
     const problem = tagProblem(repository, group.name, tag);
-    sources[group.name] = problem ? { problem } : { dir: docsAt(repository, tag), ref: tag };
+    sources[group.name] = problem
+      ? { problem }
+      : { dir: docsAt(repository, tag), ref: tag, minor: minorOf(tag), date: tagDate(repository, tag) };
   }
 
   const missing = groups
@@ -289,18 +268,25 @@ for (const [index, entry] of versions.entries()) {
   }
   for (const name of ambiguous) apiTypes.delete(name);
 
+  const minors = groups.map((group) => sources[group.name].minor);
+  if (new Set(minors).size > 1) {
+    mixed.push({ version: entry.version, minors: groups.map(({ name }, i) => `${name} ${minors[i]}`).join(' and ') });
+  }
+
   const context = { apiTypes, base, version: entry.version, tags: entry };
   const versionDir = join(docsRoot, folder);
 
   for (const group of groups) {
-    const { dir: source, ref } = sources[group.name];
+    const { dir: source, ref, minor, date } = sources[group.name];
     const outDir = join(versionDir, group.name);
-    const linkSource = { repository: group.repository, ref };
+    const linkSource = { repository: group.repository, ref, minor, date };
     mkdirSync(outDir, { recursive: true });
 
-    const slugs = syncFolder(source, outDir, group, linkSource, '', context);
+    const readme = readdirSync(source).find((file) => file.toLowerCase() === 'readme.md');
+    const guides = guideIndex(readme ? readFileSync(join(source, readme), 'utf8') : '');
+    const slugs = syncFolder(source, outDir, group, linkSource, '', context, guides.descriptions);
     const changelog = syncChangelog(source, outDir, group, linkSource, context);
-    const pages = orderPages(changelog ? [...slugs, changelog] : slugs);
+    const pages = orderPages(changelog ? [...slugs, changelog] : slugs, guides);
 
     // The API reference (docs/api, generated in each repository from its XML documentation comments) is its own
     // section, last in the group, with its pages grouped by namespace.
@@ -332,12 +318,13 @@ title: "Tenantry documentation"
 description: "Guides for Tenantry Core (open source) and Tenantry Pro${latest ? '' : `, version ${entry.version}`}."
 ---
 
-Tenantry adds tenant isolation to ASP.NET Core and EF Core applications. It is in beta until 1.0.
+Tenantry adds multi-tenancy, with tenant isolation, to ASP.NET Core and EF Core applications. Its releases are
+numbered 0.x until 1.0.
 
-- **[Tenantry Core](${base}/core)**, open source: tenant resolution, and isolation in a shared database or a
-  database per tenant.
-- **[Tenantry Pro](${base}/pro)**: provisioning, migrations across tenant databases, schema per tenant and mixed
-  mode, and the tenant in background jobs and messages.
+- [Tenantry Core](${base}/core), open source: tenant resolution, and isolation in a shared database or a database per
+  tenant.
+- [Tenantry Pro](${base}/pro): provisioning and offboarding, migrations across tenant databases, schema per tenant
+  and mixed mode, the tenant in background jobs and messages, and audit logging.
 
 <p data-web-only>Use the sidebar to browse, or press <kbd>⌘</kbd> <kbd>K</kbd> to search.</p>
 `,
@@ -363,11 +350,26 @@ writeFileSync(join(docsRoot, 'meta.json'), JSON.stringify({ pages: folders }, nu
 // Every link into the docs must reach a page this sync wrote, and a heading on it: a page renamed or removed in a
 // release would otherwise ship as a 404, and docs are read at release tags, so only a new release could fix it.
 const written = new Map();
+const files = new Map();
 for (const folder of folders) {
   const base = folder === '(latest)' ? '/docs' : `/docs/${folder}`;
   for (const file of readdirSync(join(docsRoot, folder), { recursive: true }).filter((f) => /\.mdx?$/.test(f))) {
     const path = `${base}/${file.replace(/\\/g, '/').replace(/\.mdx?$/, '')}`.replace(/\/index$/, '');
     written.set(path, readFileSync(join(docsRoot, folder, file), 'utf8'));
+    files.set(path, join(docsRoot, folder, file));
+  }
+}
+for (const { version, minors } of mixed) {
+  const base = basePath(versions, version);
+  const ids = new Map([...written].map(([path, markdown]) => [path, headingIds(markdown)]));
+  for (const [path, file] of files) {
+    const group = groups.find(({ name }) => path === `${base}/${name}` || path.startsWith(`${base}/${name}/`));
+    if (!group) continue;
+    const markdown = retargetLinksToOtherGroup(written.get(path), group.name, ids, base);
+    if (markdown === written.get(path)) continue;
+    console.warn(`sync-docs: ${path}: links the ${minors} docs do not have now go to the nearest page.`);
+    written.set(path, markdown);
+    writeFileSync(file, markdown);
   }
 }
 for (const link of brokenDocsLinks(written, '/docs')) brokenLinks.push(`${link} (no such page or heading)`);

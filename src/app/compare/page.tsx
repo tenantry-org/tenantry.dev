@@ -3,25 +3,30 @@ import Link from 'next/link';
 import Header from '@/components/home/header/header';
 import { Footer } from '@/components/home/footer/footer';
 import { ComparisonTable } from '@/components/home/comparison/comparison';
-import { DOTNET_SUPPORT } from '@/constants/dotnet-support';
+import { DOTNET_SUPPORT, V1_NOT_BEFORE } from '@/constants/dotnet-support';
+import { latestDocsVersion } from '@/lib/docs-versions';
 
 export const metadata: Metadata = {
-  title: 'Tenantry compared with Finbuckle.MultiTenant, ABP and your own query filters',
+  title: 'Tenantry compared with Finbuckle.MultiTenant and ABP',
   description:
-    'How Tenantry differs from Finbuckle.MultiTenant, ABP and hand-written EF Core query filters, including what Tenantry does not do.',
+    'Tenantry as an alternative to Finbuckle.MultiTenant, ABP and hand-written EF Core query filters: how they differ, and what Tenantry does not do.',
   alternates: { canonical: '/compare' },
 };
 
 // The details behind the table. Finbuckle.MultiTenant and ABP facts come from the documents the table links, and from
 // their source at the versions named at the end of the page.
-const NOTES = [
+const NOTES: { title: string; text: string | string[] }[] = [
   {
     title: 'Writes',
     text: 'Tenantry filters ExecuteUpdate and ExecuteDelete to the current tenant, and an ExecuteUpdate cannot set TenantId. With no current tenant, its filter matches nothing and, by default, writes to tenant-owned entities are rejected.',
   },
   {
     title: 'A database per tenant',
-    text: 'Tenantry Core’s AddDbContextPerTenantDatabase, pooled or not, connects each context, or each pool lease, to the database of the tenant current when it is created. Before every connection EF Core opens and every command it runs, it checks that the same tenant is still current, and throws if not. Finbuckle.MultiTenant’s docs have the context read the tenant’s connection string in OnConfiguring, with the tenant taken in its constructor and the context registered with AddDbContext; the context keeps that database. It documents no pooled path, and an open issue (#375) has the maintainer recommending against AddDbContextPool. ABP registers contexts with AddAbpDbContext and, in a unit of work, resolves the current tenant’s connection string each time a context is requested. Neither Finbuckle.MultiTenant’s EF Core package nor ABP’s EF Core integration checks, when a connection opens or a command runs, that the context’s database belongs to the tenant current then. ABP provides a base class for a handler you write that migrates a tenant’s database when the tenant is created; managing tenants’ connection strings from a UI needs the commercial SaaS module. Tenantry Pro creates and migrates tenant databases.',
+    text: [
+      'Tenantry Core’s AddDbContextPerTenantDatabase, pooled or not, connects each context, or each pool lease, to the database of the tenant current when it is created. Before every connection EF Core opens and every command it runs, it checks that the same tenant is still current, and throws if not. Tenantry Pro creates and migrates tenant databases: a failed one does not stop the rest, and the run reports each and sets the exit code.',
+      'Finbuckle.MultiTenant’s docs have the context read the tenant’s connection string in OnConfiguring, with the tenant taken in its constructor, or the options set from the tenant in an AddMultiTenantDbContext overload; the context keeps that database. From version 11 it documents AddPooledMultiTenantDbContext for a shared database, and says not to use it when connection strings vary per tenant. Its EF Core package does not check, when a connection opens or a command runs, that the context’s database belongs to the tenant current then.',
+      'ABP registers contexts with AddAbpDbContext and, in a unit of work, resolves the current tenant’s connection string each time a context is requested. Its EF Core integration does not check, when a connection opens or a command runs, that the context’s database belongs to the tenant current then. Its layered application template has a DbMigrator that migrates each tenant’s own database in turn, and stops at the first that fails, and ABP provides a base class for a handler you write that migrates one when its tenant is created; managing tenants’ connection strings from a UI needs the commercial SaaS module.',
+    ],
   },
   {
     title: 'Options and authentication',
@@ -29,11 +34,11 @@ const NOTES = [
   },
   {
     title: 'What Tenantry does not do',
-    text: 'Tenantry is a library, not an application framework: there is no tenant management UI, as ABP’s Tenant Management module has. It builds in one tenant store, which holds tenants in memory. It adds TenantId to no key or index, where Finbuckle can, with AdjustUniqueIndexes(), so declare per-tenant unique indexes yourself. When a resolver’s identifier names no tenant, Tenantry does not try the next resolver, as Finbuckle does. The isolation is in EF Core, not the database: FromSql on a tenant entity is filtered like any other query on it; SQL sent with SqlQuery or ExecuteSql, and queries with IgnoreQueryFilters(), are not isolated.',
+    text: 'Tenantry is a library, not an application framework: there is no tenant management UI, as ABP’s Tenant Management module has. It ships no database or configuration store: you implement ITenantStore over whatever already holds your tenants. You write its GetTenantAsync and GetAllTenantsAsync, and its FindByIdentifierAsync when requests name tenants by something other than their id, such as a subdomain or custom domain. Core provides what surrounds the store: caching, invalidation across instances through a channel you choose, the store’s service lifetime and suspension checks. It adds TenantId to no key or index, where Finbuckle can, with AdjustUniqueIndexes(), so declare per-tenant unique indexes yourself. When a resolver’s identifier names no tenant, Tenantry does not try the next resolver, as Finbuckle does. The isolation is in EF Core, not the database: FromSql on a tenant entity is filtered like any other query on it; SQL sent with SqlQuery or ExecuteSql, and queries with IgnoreQueryFilters(), are not isolated.',
   },
   {
-    title: '.NET versions',
-    text: `From version 10, Finbuckle.MultiTenant’s major versions follow .NET’s, and version 10 targets .NET 10 only; its 9.x and 8.x lines still get fixes (9.4.13 and 8.1.18 in September 2026). Tenantry supports ${DOTNET_SUPPORT}.`,
+    title: 'Versions',
+    text: `Tenantry’s releases are numbered 0.x: the newest is ${latestDocsVersion.version}, and 1.0 comes no earlier than ${V1_NOT_BEFORE}. From version 10, Finbuckle.MultiTenant’s major versions follow .NET’s, so version 11 needs .NET 11 and version 10 .NET 10; version 10 still gets fixes (10.2.2 on 15 December 2026). Tenantry supports ${DOTNET_SUPPORT}.`,
   },
 ];
 
@@ -41,10 +46,16 @@ export default function ComparePage() {
   return (
     <>
       <Header />
-      <main className={'mx-auto max-w-6xl px-4 py-16 md:px-8 md:py-24'}>
+      <main id={'main'} className={'mx-auto max-w-6xl px-4 py-16 md:px-8 md:py-24'}>
         <h1 className={'text-4xl font-bold tracking-tight text-balance sm:text-5xl'}>How Tenantry compares</h1>
         <p className={'mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground'}>
           Tenantry beside three alternatives: your own query filters, Finbuckle.MultiTenant and ABP.
+        </p>
+        <p className={'mt-4 max-w-3xl leading-relaxed text-muted-foreground'}>
+          Tenantry fits an existing ASP.NET Core and EF Core application that keeps its own DbContext and tenant store.
+          ABP fits an application built on ABP. Finbuckle.MultiTenant fits one that wants built-in tenant stores, such
+          as EF Core and a distributed cache. Your own query filters need a filter on each entity and a SaveChanges
+          override.
         </p>
         <div className={'mt-10'}>
           <ComparisonTable full={true} />
@@ -53,20 +64,24 @@ export default function ComparePage() {
           {NOTES.map((note) => (
             <div key={note.title}>
               <dt className={'font-semibold'}>{note.title}</dt>
-              <dd className={'mt-2 leading-relaxed text-muted-foreground'}>{note.text}</dd>
+              <dd className={'mt-2 flex flex-col gap-3 leading-relaxed text-muted-foreground'}>
+                {[note.text].flat().map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </dd>
             </div>
           ))}
         </dl>
         <p className={'mt-12 max-w-3xl leading-relaxed text-muted-foreground'}>
-          Moving from Finbuckle.MultiTenant? The{' '}
+          The{' '}
           <Link href={'/docs/core/migrating-from-finbuckle'} className={'text-link hover:underline'}>
             migration guide
           </Link>{' '}
-          takes a Finbuckle application to Tenantry step by step.
+          takes a Finbuckle.MultiTenant application to Tenantry step by step.
         </p>
         <p className={'mt-12 text-sm text-muted-foreground'}>
-          Checked in October 2026 against Finbuckle.MultiTenant 10.1.4 and ABP 10.6.1, their documentation and source.
-          Something out of date? Email{' '}
+          Checked on 24 December 2026 against Finbuckle.MultiTenant 11.0.3, and on 1 January 2027 against ABP 11.0.2:
+          their documentation, source and packages. To report something out of date, email{' '}
           <Link href={'mailto:support@tenantry.dev'} className={'text-link hover:underline'}>
             support@tenantry.dev
           </Link>
