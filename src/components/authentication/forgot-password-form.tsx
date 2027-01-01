@@ -11,9 +11,11 @@ import { useCaptcha } from '@/components/authentication/captcha';
 interface Props {
   /** Shown above the form, such as when a reset link has expired. */
   notice?: string;
+  /** Whether the link finishes a sign-up whose confirmation link could not sign the customer in. */
+  signup?: boolean;
 }
 
-export function ForgotPasswordForm({ notice }: Props) {
+export function ForgotPasswordForm({ notice, signup }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function ForgotPasswordForm({ notice }: Props) {
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await requestPasswordReset(email, captcha.token ?? undefined);
+      const result = await requestPasswordReset(email, captcha.token ?? undefined, signup);
       if ('error' in result) {
         setError(result.error);
         captcha.reset();

@@ -34,6 +34,7 @@ async function FormWithNotice({ searchParams }: Props) {
   if (signup) {
     return (
       <ForgotPasswordForm
+        signup
         notice={
           'That link could not sign you in here: it works once, in the browser you signed up in. Enter your email ' +
           'address, and the link we send you finishes creating your account.'

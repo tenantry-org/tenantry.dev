@@ -6,6 +6,7 @@ import { track } from '@vercel/analytics';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { signup } from '@/app/signup/actions';
+import { signUpDestination } from '@/lib/signed-up';
 import { FORM_ERROR_ID, FormError } from '@/components/authentication/form-error';
 import { useCaptcha } from '@/components/authentication/captcha';
 
@@ -32,8 +33,9 @@ export function SignupForm({ next }: Props) {
         captcha.reset();
       } else {
         setSentTo(email);
-        // Counted without the address (privacy policy, section 1).
-        track('Signed up', { next: next?.startsWith('/checkout/') ? 'checkout' : 'other' });
+        // Counted without the address (privacy policy, section 1). An address that has an account already gets here too:
+        // 'Signed up' counts the accounts (sign-up-count.tsx).
+        track('Sign-up form sent', { next: signUpDestination(next) });
       }
     });
   }
