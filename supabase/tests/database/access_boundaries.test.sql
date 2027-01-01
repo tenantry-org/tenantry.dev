@@ -11,7 +11,7 @@ create extension if not exists pgtap with schema extensions;
 set local role postgres;
 set local search_path to public, extensions;
 
-select plan(60);
+select plan(61);
 
 -- Structure: holds for every table and function, not only the ones listed below.
 select is_empty(
@@ -140,6 +140,7 @@ select throws_ok($$select 1 from public.unsent_emails$$, '42501', null, 'nor uns
 select throws_ok($$select 1 from public.payment_adjustments$$, '42501', null, 'nor payment adjustments');
 select throws_ok($$select 1 from public.pro_releases$$, '42501', null, 'nor releases');
 select throws_ok($$select 1 from public.pro_packages$$, '42501', null, 'nor packages');
+select throws_ok($$select 1 from public.pro_advisories$$, '42501', null, 'nor advisories, which the feed serves');
 select throws_ok($$select 1 from public.feed_downloads$$, '42501', null,
   'download records cannot be read, not even her own');
 select results_eq($$select id is not null, name, prefix from public.feed_tokens$$, $$values (true, 'CI'::text, 'tpf_alic'::text)$$,

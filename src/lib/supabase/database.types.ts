@@ -417,6 +417,51 @@ export type Database = {
           },
         ];
       };
+      pro_advisories: {
+        Row: {
+          fixed_in: string;
+          introduced_in: string;
+          lower_id: string;
+          severity: string;
+          updated_at: string;
+          url: string;
+          withdrawn_at: string | null;
+        };
+        Insert: {
+          fixed_in: string;
+          introduced_in: string;
+          lower_id: string;
+          severity: string;
+          updated_at?: string;
+          url: string;
+          withdrawn_at?: string | null;
+        };
+        Update: {
+          fixed_in?: string;
+          introduced_in?: string;
+          lower_id?: string;
+          severity?: string;
+          updated_at?: string;
+          url?: string;
+          withdrawn_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pro_advisories_fixed_in_fkey';
+            columns: ['fixed_in'];
+            isOneToOne: false;
+            referencedRelation: 'pro_releases';
+            referencedColumns: ['version'];
+          },
+          {
+            foreignKeyName: 'pro_advisories_introduced_in_fkey';
+            columns: ['lower_id', 'introduced_in'];
+            isOneToOne: false;
+            referencedRelation: 'pro_packages';
+            referencedColumns: ['lower_id', 'version'];
+          },
+        ];
+      };
       pro_packages: {
         Row: {
           authors: string | null;

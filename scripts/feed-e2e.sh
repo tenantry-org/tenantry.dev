@@ -25,6 +25,9 @@
 #   vested    lapsed, vested through 15 seconds before the run by an operator grant (scripts/rehearse.mjs): creates a
 #             token, restores 1.<n>.1 for 1.*; 1.<n+1>.0 is not found, even from a lock file
 #   unvested  created a token while subscribed, then lapsed with nothing vested: refused with 403, and refused a new token
+#   advisory  one recorded for 1.<n>.0 and its patch, fixed in 1.<n+1>.0: a restore of the patch warns with its severity and
+#             address, and `dotnet list package --vulnerable` lists it, with the feed as an audit source and without;
+#             the fixed version has no warning, nor has the patch before it is recorded or once it is withdrawn
 #   unknown   a well-formed token the feed does not know: refused with 401
 #
 # Needs dotnet, curl, jq, openssl, unzip, access to nuget.org (for NETStandard.Library) and a local Supabase stack with
@@ -479,6 +482,43 @@ if output="$(restore "$dir" --locked-mode)"; then
 else
   pass "nor from another customer's lock file"
 fi
+
+# A security advisory: NuGet's audit warns about the affected version, and about it only. As an audit source, the feed
+# must have vulnerability data, if only an empty page; otherwise NuGet reads what its package sources have.
+dir="$(consumer vested '1.*')"
+audited="$(consumer vested '1.*' audited)"
+sed -i.bak "s#</configuration>#<auditSources><clear /><add key=\"TenantryPro\" value=\"$feed\" allowInsecureConnections=\"true\" /></auditSources></configuration>#" \
+  "$audited/nuget.config"
+# vulnerable DIR: what dotnet list package --vulnerable prints for the consumer.
+vulnerable() {
+  NUGET_HTTP_CACHE_PATH="$1/http-cache" NUGET_PACKAGES="$1/packages" \
+    dotnet list "$1/Consumer.csproj" package --vulnerable 2>&1 || true
+}
+output="$(restore "$audited" --force || true)"
+check 'with no advisory for it, the feed is an audit source with nothing to warn about' \
+  '[[ "$(probe "$audited" resolved)" == $v_patch && "$output" != *NU190* ]]' "$output"
+advisory="https://github.com/advisories/GHSA-e2e-$run_id"
+rest pro_advisories "{\"url\":\"$advisory\",\"lower_id\":\"$probe_lower\",\"introduced_in\":\"$v_first\",
+  \"fixed_in\":\"$v_next\",\"severity\":\"high\"}"
+for consumer_dir in "$dir" "$audited"; do
+  source_of="$([[ "$consumer_dir" == "$audited" ]] && echo 'an audit source' || echo 'a package source')"
+  rm -rf "$consumer_dir/http-cache"
+  output="$(restore "$consumer_dir" --force || true)"
+  check "with the feed as $source_of, restoring $v_patch warns with the advisory's severity and address" \
+    '[[ "$output" == *"NU1903"*"$probe_id"*"$advisory"* ]]' "$output"
+  listed="$(vulnerable "$consumer_dir")"
+  check 'and dotnet list package --vulnerable lists it' '[[ "$listed" == *"$v_patch"*High*"$advisory"* ]]' "$listed"
+done
+active_dir="$(consumer active '1.*')"
+rm -rf "$active_dir/http-cache"
+output="$(restore "$active_dir" --force || true)"
+check "the fixed $v_next has no warning" \
+  '[[ "$(probe "$active_dir" resolved)" == $v_next && "$output" != *NU190* ]]' "$output"
+rest_patch pro_advisories "url=eq.$advisory" "{\"withdrawn_at\":\"$(iso_before 0)\"}"
+rm -rf "$dir/http-cache" # NuGet keeps the feed's answers for 30 minutes
+output="$(restore "$dir" --force || true)"
+check 'a withdrawn advisory warns no more' \
+  '[[ "$(probe "$dir" resolved)" == $v_patch && "$output" != *NU190* ]]' "$output"
 
 # Unvested and unknown: refused.
 dir="$(consumer unvested '1.*')"

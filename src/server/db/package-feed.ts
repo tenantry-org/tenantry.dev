@@ -6,8 +6,8 @@ import type { Access, AccessStatus } from '@/server/db/billing-store';
 /**
  * Service-role data access for the package feed (supabase/migrations/20261004130000_package_feed.sql): feed tokens,
  * the releases and their packages, the private bucket the packages are stored in, and the download records
- * (20261006100000_feed_downloads.sql). The feed itself is
- * src/server/feed; this module only maps rows.
+ * (20261006100000_feed_downloads.sql) and the security advisories (20270101120000_package_advisories.sql). The feed
+ * itself is src/server/feed; this module only maps rows.
  */
 
 /**
@@ -168,6 +168,46 @@ export async function listFeedPackages(lowerId?: string): Promise<FeedPackage[]>
       },
     ];
   });
+}
+
+/** An advisory's severity, as GitHub names them. */
+export type AdvisorySeverity = 'low' | 'moderate' | 'high' | 'critical';
+
+/** A security advisory for a package's versions from `introducedIn` up to, not including, `fixedIn` (pro_advisories). */
+export interface Advisory {
+  url: string;
+  lowerId: string;
+  introducedIn: string;
+  fixedIn: string;
+  severity: AdvisorySeverity;
+  withdrawn: boolean;
+  updatedAt: Date;
+}
+
+/** Every advisory, withdrawn ones included. */
+export async function listAdvisories(): Promise<Advisory[]> {
+  const supabase = createServiceRoleClient();
+  // In the primary key's order.
+  const rows = await readAllRows((from, to) =>
+    supabase
+      .from('pro_advisories')
+      .select('url,lower_id,introduced_in,fixed_in,severity,withdrawn_at,updated_at', { count: 'exact' })
+      .order('url')
+      .order('lower_id')
+      .order('introduced_in')
+      .range(from, to),
+  );
+
+  return rows.map((row) => ({
+    url: row.url,
+    lowerId: row.lower_id,
+    introducedIn: row.introduced_in,
+    fixedIn: row.fixed_in,
+    // pro_advisories' check constraint allows only these.
+    severity: row.severity as AdvisorySeverity,
+    withdrawn: row.withdrawn_at !== null,
+    updatedAt: new Date(row.updated_at),
+  }));
 }
 
 /** A package's nuspec, or null if there is no such package. */

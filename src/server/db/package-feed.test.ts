@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeCall, type FakeTable, MAX_ROWS } from '@/test/fake-supabase';
 import {
   deleteFeedDownloadsBefore,
+  listAdvisories,
   listFeedPackages,
   listPublishedReleases,
   listReleases,
@@ -84,6 +85,34 @@ describe('listFeedPackages', () => {
   it('reads no packages in one request', async () => {
     await expect(listFeedPackages()).resolves.toEqual([]);
     expect(state.calls.filter((call) => call.method === 'range')).toHaveLength(1);
+  });
+});
+
+describe('listAdvisories', () => {
+  it('reads every advisory, a withdrawn one included', async () => {
+    const row = {
+      url: 'https://example.com/GHSA-1',
+      lower_id: 'tenantry.pro',
+      introduced_in: '1.4.0',
+      fixed_in: '1.4.1',
+      severity: 'high',
+      withdrawn_at: null,
+      updated_at: '2028-03-16T09:00:00+00:00',
+    };
+    state.tables.pro_advisories = {
+      list: [row, { ...row, url: 'https://example.com/GHSA-2', withdrawn_at: '2028-04-01T00:00:00+00:00' }],
+    };
+
+    const first = {
+      url: 'https://example.com/GHSA-1',
+      lowerId: 'tenantry.pro',
+      introducedIn: '1.4.0',
+      fixedIn: '1.4.1',
+      severity: 'high',
+      withdrawn: false,
+      updatedAt: new Date('2028-03-16T09:00:00Z'),
+    };
+    expect(await listAdvisories()).toEqual([first, { ...first, url: 'https://example.com/GHSA-2', withdrawn: true }]);
   });
 });
 

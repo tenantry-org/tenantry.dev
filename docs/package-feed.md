@@ -68,6 +68,32 @@ printf '%s' "$key" | shasum -a 256 | cut -d' ' -f1  # FEED_PUBLISH_KEY_SHA256 fo
 `FEED_PUBLISH_KEY="$key" scripts/feed-publish.sh push https://sandbox.tenantry.dev ./artifacts` pushes a folder of
 packages oldest version first, each release candidate before its release, and `scripts/feed-publish.sh list https://sandbox.tenantry.dev` prints the listing.
 
+## Security advisories
+
+The feed serves NuGet's vulnerability data (`VulnerabilityInfo/6.7.0`, and `vulnerabilities` in the registration) from
+`pro_advisories` (`src/server/feed/advisories.ts`), so `dotnet restore` warns (NU1901 to NU1904) about an affected
+Tenantry Pro package, and `dotnet list package --vulnerable` lists it. It needs no token, as the advisories are public.
+
+A package's security flag records nothing here: it says neither how severe the problem is nor which versions have it.
+Once the patches are on the feed and the advisory is public, record it in the Supabase project's SQL editor, in the
+sandbox first: a row for each affected package and, where two minors are fixed, each of their ranges. `introduced_in` is
+the first affected version on the feed, and `fixed_in` the first fixed one. `severity` is `low`, `moderate`, `high` or
+`critical`, as on GitHub. A package that only depends on an affected one needs no row: NuGet audits dependencies too.
+
+```sql
+insert into public.pro_advisories (url, severity, lower_id, introduced_in, fixed_in) values
+  ('https://github.com/tenantry-org/tenantry-pro-docs/security/advisories/GHSA-…', 'high', 'tenantry.pro.efcore', '0.8.0', '0.8.4'),
+  ('https://github.com/tenantry-org/tenantry-pro-docs/security/advisories/GHSA-…', 'high', 'tenantry.pro.efcore', '0.9.0', '0.9.2');
+```
+
+Then check `https://tenantry.dev/feed/v3/vulnerabilities/advisories.json`. NuGet keeps its copy for up to 30 minutes.
+Correct a wrong row with an update, or withdraw it, and never delete it: the feed dates the data by its latest change, and
+a mirror may keep what it has until that date is later.
+
+```sql
+update public.pro_advisories set withdrawn_at = now() where url = 'https://github.com/…/GHSA-…';
+```
+
 ## Tokens, access and testing
 
 A customer creates and revokes feed tokens on the Access page (`src/app/dashboard/pro/actions.ts`); a token is shown
@@ -88,6 +114,6 @@ and is not recorded.
 
 `scripts/feed-e2e.sh` (`pnpm test:feed-e2e`, and a job in CI) runs the whole journey against a local stack:
 publishing, creating tokens through the Access page's actions, restoring as a subscriber, a lapsed customer with vested
-releases and one without, revoking a token, and vesting through `scripts/rehearse.mjs` and reconcile.
+releases and one without, revoking a token, a security advisory's warning, and vesting through `scripts/rehearse.mjs` and reconcile.
 `scripts/rehearse.mjs` produces, in the sandbox only, the states that take a year to reach (vested, an annual term, a
 refund, a chargeback, an operator grant) and undoes them.

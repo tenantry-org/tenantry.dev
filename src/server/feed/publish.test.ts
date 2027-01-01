@@ -54,6 +54,7 @@ beforeEach(() => {
   store = {
     findFeedCustomer: vi.fn(),
     listFeedPackages: vi.fn(),
+    listAdvisories: vi.fn(),
     readPackageNuspec: vi.fn(),
     createFeedTokenRecord: vi.fn(),
     revokeFeedTokenRecord: vi.fn(),
