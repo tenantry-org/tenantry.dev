@@ -5,6 +5,8 @@ import { ResetPasswordForm } from '@/components/authentication/reset-password-fo
 import { getCurrentUser } from '@/server/db/current-user';
 import { sitePath } from '@/lib/site-path';
 
+export const metadata = { title: 'Choose a password | Tenantry' };
+
 interface Props {
   searchParams: Promise<{ next?: string }>;
 }

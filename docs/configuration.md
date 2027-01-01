@@ -22,15 +22,13 @@ than the site's email: one that expects `/api/jobs` within 30 minutes and `/api/
 operator when the scheduler stops, the database cannot be reached, or emails cannot be sent. Vercel only logs a cron
 run that fails.
 
-Two things only the operator can do in Paddle:
+Only the operator can change a subscription between monthly and annual billing, in Paddle. From monthly to annual, change
+it at once, prorated. From annual to monthly only when the paid year ends, since an earlier change credits the rest of a
+year whose releases are already vested: set the subscription to cancel when the year ends, and ask the customer to
+subscribe monthly then. Their vested releases and paid time are kept. The operator is alerted if an annual term is
+credited.
 
-- **Change a subscription between monthly and annual billing.** From monthly to annual, change it at once, prorated. From
-  annual to monthly only when the paid year ends, since an earlier change credits the rest of a year whose releases are
-  already vested: set the subscription to cancel when the year ends, and ask the customer to subscribe monthly then.
-  Their vested releases and paid time are kept. The operator is alerted if an annual term is credited.
-- **Erase a customer.** Their payments must be kept for as long as tax law asks, and the database refuses to delete a
-  customer who has any. Change the email on the customer in Paddle, which arrives here as `customer.updated`, and keep the
-  rest.
+When someone asks for a copy of their data, or to have it erased, follow [customer-data.md](customer-data.md).
 
 Every page is sent with a Content-Security-Policy (`next.config.mjs`, `contentSecurityPolicy`): a page's scripts may
 call only the site, the Supabase project and Paddle, scripts load only from the site, Paddle and Turnstile, frames

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { AuthShell } from '@/components/shared/auth-shell';
 import { ForgotPasswordForm } from '@/components/authentication/forgot-password-form';
 
+export const metadata = { title: 'Reset your password | Tenantry' };
+
 interface Props {
   searchParams: Promise<{ expired?: string; signup?: string }>;
 }

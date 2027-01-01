@@ -78,7 +78,7 @@ const QUESTIONS = [
   },
   {
     question: 'Which versions and databases?',
-    answer: `${DOTNET_SUPPORT}, each with its own EF Core version. Provisioning and migrations on SQL Server, PostgreSQL and MySQL. On MySQL, use Microting’s MIT-licensed fork of the Pomelo provider; Oracle’s provider is not supported. Schema per tenant on SQL Server and PostgreSQL. Jobs and messages with ${PRO_LIBRARIES}. MassTransit 8 is its open-source line; MassTransit 9, which is sold commercially, is not supported.`,
+    answer: `${DOTNET_SUPPORT}, each with its own EF Core version. Provisioning and migrations on SQL Server, PostgreSQL and MySQL. On MySQL, use Microting’s MIT-licensed fork of the Pomelo provider; Oracle’s provider is not supported. Schema per tenant on SQL Server and PostgreSQL. Jobs and messages with ${PRO_LIBRARIES}. MassTransit 8 is its open-source line, whose own support ended on 31 December 2026: later fixes depend on the open-source community. MassTransit 9, which is sold commercially, is not supported.`,
     link: { label: 'Compatibility', href: '/docs/pro/compatibility' },
   },
   {
@@ -117,7 +117,7 @@ const QUESTIONS = [
   {
     question: 'How does a company buy it?',
     answer:
-      'Through the checkout on this site. Paddle runs it as our merchant of record and handles tax and invoices. There are no seats or tiers. If you need a purchase order, a quote or answers to a security questionnaire, email support@tenantry.dev.',
+      'Through the checkout on this site. Paddle runs it as our merchant of record and handles tax and invoices. There are no seats or tiers. If you need an invoice against a purchase order (on the yearly plan), a quote or answers to a security questionnaire, email support@tenantry.dev.',
     link: { label: 'EULA', href: '/legal/eula' },
   },
   {
@@ -188,6 +188,13 @@ export default function ProPage() {
                 <Link href={'/docs/pro'}>Pro docs</Link>
               </Button>
             </div>
+            <p className={'mt-4 text-sm text-muted-foreground'}>
+              Try it for 30 days: a{' '}
+              <Link href={'/legal/refunds'} className={'text-link hover:underline'}>
+                full refund on your first purchase
+              </Link>{' '}
+              if it is not for you, once per customer.
+            </p>
             <div className={'mt-10 max-w-2xl rounded-xl border border-border bg-card p-5 text-sm leading-relaxed'}>
               <h2 className={'font-semibold'}>Do I need Pro?</h2>
               <p className={'mt-2 text-muted-foreground'}>
@@ -224,7 +231,12 @@ export default function ProPage() {
                   {workflow.link.label} <ArrowRight className={'h-3.5 w-3.5'} />
                 </Link>
               </div>
-              <CodeFigure code={workflow.code} caption={workflow.caption} />
+              <div className={'flex min-w-0 flex-col gap-6'}>
+                <CodeFigure code={workflow.code} caption={workflow.caption} />
+                {workflow.output && (
+                  <CodeFigure code={workflow.output.text} caption={workflow.output.caption} lang={'text'} />
+                )}
+              </div>
             </div>
           </section>
         ))}

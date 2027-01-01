@@ -6,6 +6,8 @@ import { SimpleHeader } from '@/components/shared/simple-header';
 import { Footer } from '@/components/home/footer/footer';
 import { getCurrentUser } from '@/server/db/current-user';
 
+export const metadata = { title: 'Thank you for subscribing | Tenantry' };
+
 interface Props {
   /** `from=pay`: a checkout opened by /pay, for an invoice, a failed renewal or a card update. */
   searchParams: Promise<{ from?: string }>;

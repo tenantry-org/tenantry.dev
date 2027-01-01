@@ -2,14 +2,18 @@ import { highlight } from 'fumadocs-core/highlight';
 
 // Highlighted once per snippet and cached: highlighting reads the clock (Date.now()), which prerendering refuses
 // otherwise.
-async function highlighted(code: string) {
+async function highlighted(code: string, lang: 'csharp' | 'text') {
   'use cache';
-  return highlight(code, { lang: 'csharp', theme: 'github-dark-default' });
+  return highlight(code, { lang, theme: 'github-dark-default' });
 }
 
-/** A C# snippet in the site's code frame, with its file name above it. */
-export async function CodeFigure({ code, caption }: Readonly<{ code: string; caption: string }>) {
-  const html = await highlighted(code);
+/** A C# snippet, or a program's output (`text`), in the site's code frame, with its file name or a caption above it. */
+export async function CodeFigure({
+  code,
+  caption,
+  lang = 'csharp',
+}: Readonly<{ code: string; caption: string; lang?: 'csharp' | 'text' }>) {
+  const html = await highlighted(code, lang);
 
   return (
     <figure

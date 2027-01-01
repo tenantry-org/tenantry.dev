@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils';
 interface Props {
   option: BillingIntervalOption;
   setOption: (option: BillingIntervalOption) => void;
-  /** How much a year saves over twelve months, in percent, or null when it saves nothing or is not known. */
-  yearlySaving: number | null;
+  /** What a year saves over twelve months (pro-price.ts), or null when it saves nothing or is not known. */
+  yearlySaving: string | null;
 }
 
 // A pair of toggle buttons: the choice changes the prices shown, it does not switch between panels.
@@ -33,7 +33,7 @@ export function Toggle({ option, setOption, yearlySaving }: Props) {
               )}
             >
               {choice.label}
-              {choice.interval === 'year' && yearlySaving !== null && `, save ${yearlySaving}%`}
+              {choice.interval === 'year' && yearlySaving !== null && `, ${yearlySaving}`}
             </button>
           );
         })}

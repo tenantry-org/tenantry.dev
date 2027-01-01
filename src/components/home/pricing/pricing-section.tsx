@@ -16,7 +16,9 @@ interface Props {
 
 /** The pricing block in the browser: the billing toggle, and the cards with the visitor's prices. */
 export function PricingSection({ basePrices, proLink }: Readonly<Props>) {
-  const [option, setOption] = useState<BillingIntervalOption>(BILLING_INTERVALS[0]);
+  const [option, setOption] = useState<BillingIntervalOption>(
+    BILLING_INTERVALS.find((choice) => choice.interval === 'year')!,
+  );
   // Paddle.js, which prices for the visitor's country, loads only when they ask (privacy policy, section 4).
   const [localise, setLocalise] = useState(false);
   const prices = usePaddlePrices(usePaddle(undefined, localise));
@@ -34,6 +36,7 @@ export function PricingSection({ basePrices, proLink }: Readonly<Props>) {
           prices={localise ? prices : { status: 'idle' }}
           onLocalise={() => setLocalise(true)}
           basePrice={basePrices && basePrices[option.interval]}
+          byMonth={option.interval === 'year' ? basePrices?.yearByMonth : undefined}
           proLink={proLink}
         />
       </div>

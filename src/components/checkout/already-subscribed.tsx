@@ -8,7 +8,7 @@ export function AlreadySubscribed() {
       <h1 className={'text-2xl font-semibold'}>You already have Tenantry Pro</h1>
       <p className={'mt-4 max-w-prose text-muted-foreground'}>
         One subscription covers your whole team, so a second would charge you twice for the same thing. You can move
-        from monthly to annual billing at any time, and from annual to monthly when the year you have paid for ends.
+        from monthly to yearly billing at any time, and from yearly to monthly when the year you have paid for ends.
         Email{' '}
         <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
           support@tenantry.dev

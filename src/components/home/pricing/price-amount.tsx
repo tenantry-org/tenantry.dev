@@ -11,13 +11,15 @@ interface Props {
   basePrice: string | null | undefined;
   priceId: string;
   priceSuffix: string;
+  /** A yearly base price for each month. Left out once the price is localised: the checkout charges neither. */
+  byMonth?: string;
 }
 
 /**
  * The base price, with a button that shows the visitor's own, which replaces it once Paddle.js has localised it. The
  * localised price is the checkout's total for the visitor's country, tax included, so it says so.
  */
-export function PriceAmount({ prices, onLocalise, basePrice, priceId, priceSuffix }: Props) {
+export function PriceAmount({ prices, onLocalise, basePrice, priceId, priceSuffix, byMonth }: Props) {
   const localised = prices.status === 'ready';
   const amount = localised ? prices.prices[priceId] : basePrice;
   const unknown = !localised && !basePrice;
@@ -35,6 +37,9 @@ export function PriceAmount({ prices, onLocalise, basePrice, priceId, priceSuffi
         {priceSuffix}
         {localised ? '. Includes any tax for your country.' : basePrice && `. ${CHECKOUT_PRICE_NOTE}`}
       </div>
+      {!localised && basePrice && byMonth && (
+        <div className={'text-sm text-muted-foreground'}>About {byMonth} a month, paid once a year.</div>
+      )}
       {(prices.status === 'idle' || prices.status === 'loading') && (
         <Button
           type={'button'}

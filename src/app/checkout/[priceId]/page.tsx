@@ -9,6 +9,8 @@ import { getCurrentUser } from '@/server/db/current-user';
 import { isOfferPrice, ProOffer } from '@/constants/pro-offer';
 import { publicConfig } from '@/lib/public-config';
 
+export const metadata = { title: 'Subscribe to Pro | Tenantry' };
+
 interface Props {
   params: Promise<{ priceId: string }>;
 }

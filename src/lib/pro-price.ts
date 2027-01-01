@@ -2,8 +2,10 @@ import type { BillingInterval } from '@/lib/public-config';
 
 /** Pro's price for each billing interval as Paddle holds it, before it is localised for a visitor: '£25'. */
 export type BasePrices = Record<BillingInterval, string> & {
-  /** How much less a year costs than twelve months, in whole percent rounded down, or null when it is not less. */
-  yearlySaving: number | null;
+  /** What a year saves over twelve months, such as '2 months free' or 'save 15%', or null when it saves nothing. */
+  yearlySaving: string | null;
+  /** The yearly price for each month, rounded to the currency's lowest unit: '£20.83'. */
+  yearByMonth: string;
 };
 
 interface UnitPrice {
@@ -12,11 +14,15 @@ interface UnitPrice {
 }
 
 /** BasePrices.yearlySaving, from the two prices as Paddle gives them. */
-export function yearlySaving(month: UnitPrice, year: UnitPrice): number | null {
+export function yearlySaving(month: UnitPrice, year: UnitPrice): string | null {
   if (month.currencyCode !== year.currencyCode) return null;
-  const twelveMonths = 12 * Number(month.amount);
-  const percent = Math.floor((100 * (twelveMonths - Number(year.amount))) / twelveMonths);
-  return percent >= 1 ? percent : null;
+  const saved = 12 * Number(month.amount) - Number(year.amount);
+  const months = saved / Number(month.amount);
+  if (months >= 1 && Number.isInteger(months)) return months === 1 ? '1 month free' : `${months} months free`;
+
+  // Rounded down, never up.
+  const percent = Math.floor((100 * saved) / (12 * Number(month.amount)));
+  return percent >= 1 ? `save ${percent}%` : null;
 }
 
 /** Said wherever the base price stands in for the visitor's own. */

@@ -18,6 +18,7 @@ export async function getBasePrices(
     month: unitPrice(month),
     year: unitPrice(year),
     yearlySaving: yearlySaving(month.unitPrice, year.unitPrice),
+    yearByMonth: formatBasePrice(String(Math.round(Number(year.unitPrice.amount) / 12)), year.unitPrice.currencyCode),
   };
 }
 

@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { FormEvent, useState, useTransition } from 'react';
+import { track } from '@vercel/analytics';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { signup } from '@/app/signup/actions';
@@ -29,7 +30,11 @@ export function SignupForm({ next }: Props) {
       if ('error' in result) {
         setError(result.error);
         captcha.reset();
-      } else setSentTo(email);
+      } else {
+        setSentTo(email);
+        // Counted without the address (privacy policy, section 1).
+        track('Signed up', { next: next?.startsWith('/checkout/') ? 'checkout' : 'other' });
+      }
     });
   }
 

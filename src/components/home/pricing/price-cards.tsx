@@ -5,6 +5,7 @@ import { publicConfig } from '@/lib/public-config';
 import { PriceAmount } from '@/components/home/pricing/price-amount';
 import { Button } from '@/components/ui/button';
 import { PriceTitle } from '@/components/home/pricing/price-title';
+import { TrackedLink } from '@/components/shared/tracked-link';
 import { LogoMark } from '@/components/brand/logo';
 import Link from 'next/link';
 
@@ -14,6 +15,8 @@ interface Props {
   onLocalise: () => void;
   /** This interval's base price; null if it could not be read, and undefined while it is being read. */
   basePrice: string | null | undefined;
+  /** A yearly base price for each month; left out for the monthly one. */
+  byMonth?: string;
   proLink: boolean;
 }
 
@@ -25,7 +28,7 @@ const CARD = 'flex w-full flex-col overflow-hidden rounded-xl border border-bord
 // Before Pro is on sale, an email to support is the waiting list: it needs no form, storage or consent.
 const NOTIFY_ME = `mailto:support@tenantry.dev?subject=${encodeURIComponent('Tell me when Tenantry Pro is on sale')}`;
 
-export function PriceCards({ option, prices, onLocalise, basePrice, proLink }: Props) {
+export function PriceCards({ option, prices, onLocalise, basePrice, byMonth, proLink }: Props) {
   const offer = ProOffer;
   // Read while the home page prerenders, so a build without the public configuration fails (public-config.ts).
   const { paddle, checkoutEnabled } = publicConfig();
@@ -58,6 +61,7 @@ export function PriceCards({ option, prices, onLocalise, basePrice, proLink }: P
             basePrice={basePrice}
             priceId={priceId}
             priceSuffix={option.priceSuffix}
+            byMonth={byMonth}
           />
           <p className={'-mt-3 text-sm text-muted-foreground'}>
             {option.keeps}{' '}
@@ -67,13 +71,21 @@ export function PriceCards({ option, prices, onLocalise, basePrice, proLink }: P
           </p>
           {checkoutEnabled ? (
             <Button className={'w-full'} size={'lg'} asChild={true}>
-              <Link href={`/checkout/${priceId}`}>Subscribe to Pro</Link>
+              <TrackedLink
+                href={`/checkout/${priceId}`}
+                event={'Choose plan'}
+                data={{ interval: option.interval, from: proLink ? 'home' : 'pro' }}
+              >
+                Subscribe to Pro
+              </TrackedLink>
             </Button>
           ) : (
             <div className={'flex flex-col gap-2'}>
               <p className={'text-sm'}>Tenantry Pro is not on sale yet.</p>
               <Button className={'w-full'} size={'lg'} variant={'outline'} asChild={true}>
-                <a href={NOTIFY_ME}>Email me when it is on sale</a>
+                <TrackedLink href={NOTIFY_ME} event={'Notify me'} data={{ from: proLink ? 'home' : 'pro' }}>
+                  Email me when it is on sale
+                </TrackedLink>
               </Button>
             </div>
           )}

@@ -5,6 +5,8 @@ import { LoginForm } from '@/components/authentication/login-form';
 import { GhLoginButton } from '@/components/authentication/gh-login-button';
 import { sitePath } from '@/lib/site-path';
 
+export const metadata = { title: 'Log in | Tenantry' };
+
 const NOTICES: Record<string, string> = {
   link: 'That link could not sign you in here. Log in below.',
 };
