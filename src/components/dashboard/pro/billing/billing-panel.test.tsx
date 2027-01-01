@@ -4,6 +4,7 @@ import type { BillingSubscription, BillingView, NoSubscriptionView } from '@/ser
 import { ENTITLEMENT } from '@/test/entitlement-views';
 import { EntitlementCard } from '@/components/dashboard/pro/entitlement/entitlement-card';
 import { AccessPanel } from '@/components/dashboard/pro/access/access-panel';
+import { cancelWarning } from './billing-card';
 import { BillingPanel } from './billing-panel';
 
 vi.mock('@/app/dashboard/pro/billing-actions', () => ({ openBillingPortal: vi.fn(), keepSubscription: vi.fn() }));
@@ -47,11 +48,21 @@ describe('BillingPanel', () => {
       expect(render(billing({ entitlement }))).toContain(card);
       expect(
         renderToStaticMarkup(
-          <AccessPanel view={{ noSubscription: false, entitlement, tokens: [], licenceKey: null }} />,
+          <AccessPanel view={{ noSubscription: false, entitlement, tokens: [], licenceKeys: [] }} />,
         ),
       ).toContain(card);
     },
   );
+
+  it('says that cancelling after a failed payment ends the subscription at once, and how to keep it', () => {
+    expect(cancelWarning('active', 'active')).toContain('runs to the end of the period you have paid for');
+    for (const status of ['past_due', 'paused'] as const) {
+      expect(cancelWarning(status, 'grace')).toMatch(/ends as soon as you confirm.*update your payment method instead/);
+      expect(cancelWarning(status, 'lapsed')).toMatch(
+        /ends as soon as you confirm.*serves only your vested releases already/,
+      );
+    }
+  });
 
   it('shows no billing to a login with no billing account', () => {
     const html = render({ noSubscription: true, customer: false, accountEmail: 'buyer@example.com' });

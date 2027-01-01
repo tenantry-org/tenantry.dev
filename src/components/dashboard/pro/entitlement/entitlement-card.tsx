@@ -97,7 +97,7 @@ function AccessNow({ entitlement }: Readonly<{ entitlement: EntitlementView }>) 
         <Link className={link} href={'/legal/eula#wind-down'}>
           wind down
         </Link>{' '}
-        an application already in production.
+        an application already in production if your latest payment has not been returned to you.
       </p>
     );
   }
@@ -109,8 +109,8 @@ function AccessNow({ entitlement }: Readonly<{ entitlement: EntitlementView }>) 
       <Link className={link} href={'/legal/eula#wind-down'}>
         wind down
       </Link>{' '}
-      an application already in production. The paid time you have kept still counts towards 12 paid months if you
-      subscribe again.{' '}
+      an application already in production if your latest payment has not been returned to you. The paid time you have
+      kept still counts towards 12 paid months if you subscribe again.{' '}
       <Link className={link} href={'/#pricing'}>
         Subscribe again
       </Link>{' '}

@@ -87,7 +87,7 @@ for file in "${packages[@]}"; do
   # A release's candidate number sorts after any candidate's.
   key=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-2147483648}")
   manifest=none
-  if unzip -Z1 "$file" | grep -qx 'tenantry-release.json'; then
+  if grep -qx 'tenantry-release.json' <<< "$(unzip -Z1 "$file")"; then
     manifest="$(unzip -p "$file" tenantry-release.json | jq -c '{releasedAt, security}')"
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${key[@]}" "$version" "$id" "$manifest" "$file"

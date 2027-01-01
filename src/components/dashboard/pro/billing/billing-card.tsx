@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Confirmation } from '@/components/shared/confirmation/confirmation';
 import { keepSubscription, openBillingPortal, type BillingPortalTarget } from '@/app/dashboard/pro/billing-actions';
-import type { BillingView } from '@/server/billing/pro-pages';
+import type { BillingSubscription, BillingView } from '@/server/billing/pro-pages';
 import { ProOffer } from '@/constants/pro-offer';
 
 type Props = Pick<BillingView, 'entitlement' | 'subscriptions'>;
 
-type Pending = { kind: 'cancel' | 'keep'; subscriptionId: string } | null;
+type Pending = { kind: 'cancel'; subscription: BillingSubscription } | { kind: 'keep'; subscriptionId: string } | null;
 
 /**
  * The customer's subscription and billing. Invoices, invoice details (company and tax ID), payment
@@ -75,7 +75,7 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
     if (!pending) return;
 
     if (pending.kind === 'cancel') {
-      openPortal({ kind: 'cancel', subscriptionId: pending.subscriptionId });
+      openPortal({ kind: 'cancel', subscriptionId: pending.subscription.id });
       return;
     }
 
@@ -143,7 +143,7 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
                   size={'sm'}
                   variant={'outline'}
                   disabled={busy}
-                  onClick={() => setConfirming({ kind: 'cancel', subscriptionId: subscription.id })}
+                  onClick={() => setConfirming({ kind: 'cancel', subscription })}
                 >
                   Cancel subscription
                 </Button>
@@ -153,11 +153,12 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
         ))}
         {shown.some((subscription) => !subscription.endsAt && ['active', 'trialing'].includes(subscription.status)) && (
           <p className={'text-sm text-muted-foreground'}>
-            To change between monthly and annual billing, email{' '}
+            You can move from monthly to yearly billing at any time, and from yearly to monthly when the year you have
+            paid for ends. Email{' '}
             <a className={'text-link underline underline-offset-4'} href={'mailto:support@tenantry.dev'}>
               support@tenantry.dev
             </a>
-            : do not buy a second subscription.
+            , and do not buy a second subscription.
           </p>
         )}
 
@@ -185,13 +186,33 @@ export function BillingCard({ entitlement, subscriptions }: Readonly<Props>) {
         description={
           confirming?.kind === 'keep'
             ? 'The scheduled cancellation is removed, and the subscription renews as normal.'
-            : 'Your subscription runs to the end of the period you have paid for. After that, you keep only your vested releases, and the package feed serves only those. Paddle asks you to confirm on the next page.'
+            : confirming
+              ? cancelWarning(confirming.subscription.status, status)
+              : ''
         }
         confirmLabel={confirming?.kind === 'keep' ? 'Keep subscription' : 'Continue to cancel'}
         destructive={confirming?.kind === 'cancel'}
       />
     </Card>
   );
+}
+
+/**
+ * What cancelling does, for the dialog. Paddle cancels an active subscription when its paid period ends, and one whose
+ * payment failed (past due, or paused after every attempt) at once.
+ */
+export function cancelWarning(subscription: BillingSubscription['status'], access: string): string {
+  const confirm = 'Paddle asks you to confirm on the next page.';
+  if (subscription !== 'past_due' && subscription !== 'paused') {
+    return `Your subscription runs to the end of the period you have paid for. After that, you keep only your vested releases, and the package feed serves only those. ${confirm}`;
+  }
+
+  // Access has ended already: this only stops Paddle from collecting the payment.
+  if (access === 'lapsed') {
+    return `Your last payment failed, so the subscription ends as soon as you confirm, and is not collected again. The package feed serves only your vested releases already. ${confirm}`;
+  }
+
+  return `Your last payment failed, so the subscription ends as soon as you confirm, not at the end of a period. From then, you keep only your vested releases, and the package feed serves only those. To keep the subscription, update your payment method instead. ${confirm}`;
 }
 
 function StatusBadge({ status, endsAt }: Readonly<{ status: string; endsAt: string | null }>) {

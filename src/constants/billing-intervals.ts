@@ -9,6 +9,7 @@ export interface BillingIntervalOption {
   keeps: string;
 }
 
+/** In the toggle's order; the pricing opens on the yearly one (pricing-section.tsx). */
 export const BILLING_INTERVALS: BillingIntervalOption[] = [
   {
     interval: 'month',
@@ -19,7 +20,7 @@ export const BILLING_INTERVALS: BillingIntervalOption[] = [
   },
   {
     interval: 'year',
-    label: 'Annual',
+    label: 'Yearly',
     priceSuffix: 'per year',
     keeps: 'Every release published in the year you pay for is yours to keep using, even if you do not renew.',
   },

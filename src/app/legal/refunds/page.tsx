@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function RefundsPage() {
   return (
-    <LegalPage title="Refund Policy" lastUpdated="2026-12-24">
+    <LegalPage title="Refund Policy" lastUpdated="2027-01-01">
       <p>
         Tenantry Pro is sold through our merchant of record, Paddle.com. Refunds are handled in accordance with this
         policy and Paddle&apos;s buyer terms.
@@ -49,15 +49,17 @@ export default function RefundsPage() {
       <p>
         A full refund of your subscription&apos;s latest paid billing period, or a chargeback of any of its payments,
         cancels the subscription at once, and it stays cancelled if the chargeback is reversed; the paid time you have
-        kept still counts if you subscribe again. A partial refund, a credit or a full refund of an earlier billing
-        period does not cancel it.
+        kept still counts if you subscribe again. A refund of part of it, a credit or a full refund of an earlier
+        billing period does not cancel it.
       </p>
 
       <h2>5. If you are a consumer</h2>
       <p>
         If you buy for purposes outside your trade, business or profession, the law may give you rights this policy does
         not mention, such as a right to cancel within 14 days of buying or of some renewals. This policy adds to those
-        rights and takes none of them away. Ask as section 3 says, and we apply whichever is better for you.
+        rights and takes none of them away. Ask as section 3 says, or withdraw with Paddle, which sells you the
+        subscription, through the &quot;Manage subscription&quot; link in its confirmation email or at{' '}
+        <a href="https://paddle.net">paddle.net</a>. We apply whichever is better for you.
       </p>
     </LegalPage>
   );

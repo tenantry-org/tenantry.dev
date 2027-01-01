@@ -12,7 +12,9 @@ export interface PaddleTransaction {
   origin: string;
   subscriptionId: string | null;
   billingPeriod: { startsAt: string; endsAt: string } | null;
+  /** A change of price lists what it credits as an item with a negative quantity (paddle-assumptions.ts, assumption 2). */
   items: {
+    quantity: number;
     price: { id: string; productId: string; billingCycle: { interval: string; frequency: number } | null } | null;
   }[];
   details: {

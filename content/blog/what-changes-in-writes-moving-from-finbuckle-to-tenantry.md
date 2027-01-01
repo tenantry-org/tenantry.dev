@@ -14,8 +14,8 @@ draft: true
 A team on Finbuckle.MultiTenant that looks at moving to [Tenantry Core](/docs/core) needs to know whether its data
 ends up isolated the same way, as well as which methods to rename. I ran three writes against both libraries, with the
 same `Order` entity, one shared SQLite database and two tenants, Acme and Globex, each with one order. Order 1 is
-Acme's. Finbuckle.MultiTenant was 10.1.4, the current release; Tenantry was 0.8. Both ran on .NET 10 and EF Core
-10.0.12. Tenantry Core is open source (Apache-2.0) and free for commercial use; [Tenantry Pro](/pro) is a paid
+Acme's. Finbuckle.MultiTenant was 10.1.4, from version 10, the version for .NET 10 (version 11, for .NET 11, is
+[below](#on-version-11)); Tenantry was 0.8. Both ran on .NET 10 and EF Core 10.0.12. Tenantry Core is open source (Apache-2.0) and free for commercial use; [Tenantry Pro](/pro) is a paid
 subscription.
 
 The entity is the same in both runs, except that under Tenantry it implements `ITenantEntity<string>`:
@@ -147,6 +147,11 @@ UPDATE "Orders" SET "Reference" = @p0, "TenantId" = @p1, "Total" = @p2 WHERE "Id
 The statement matched no row and EF Core threw `DbUpdateConcurrencyException` ("The database operation was expected
 to affect 1 row(s), but actually affected 0 row(s)"). Acme's order kept its total of 100 and its tenant.
 
+A delete without loading the order, `db.Orders.Remove(new Order { Id = 1 })`, goes the same way. Under Finbuckle it
+deleted Acme's order from Globex's context; under Tenantry it was refused before anything was written.
+
+Version 10.2.2, released in December, gave the same results for the update, the delete and the read below.
+
 Loading the order before changing it avoids the problem under both libraries: `FindAsync(1)` in Globex's context
 returned `null` under each.
 
@@ -187,6 +192,18 @@ Tenantry.TenantIsolationViolationException: ExecuteUpdate cannot set TenantId on
 that would move rows into another tenant. Set properties on the entity itself, and move data between tenants with
 explicit, reviewed SQL.
 ```
+
+## On version 11
+
+Finbuckle.MultiTenant 11 came out on 24 November 2026. I have not repeated these runs on it; its
+[changelog](https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v11.0.3/CHANGELOG.md) lists what would differ:
+
+- A query with no current tenant returns no rows, as Tenantry's does, instead of throwing.
+- `IMultiTenantContextAccessor` is gone, so the constructor above has to change.
+- It targets .NET 11 only, and version 10 still gets fixes.
+
+Its official packages come under a maintenance fee agreement, and a Release build fails with the error FBMT0001 until the
+project says that it accepts it. Version 10 has neither.
 
 ## What Tenantry does not do
 

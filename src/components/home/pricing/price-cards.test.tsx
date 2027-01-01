@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BILLING_INTERVALS } from '@/constants/billing-intervals';
 import { PriceCards } from './price-cards';
+import { PricingSection } from './pricing-section';
 
 const config = vi.hoisted(() => ({ checkoutEnabled: true }));
 vi.mock('@/lib/public-config', () => ({
@@ -20,6 +21,24 @@ const render = (checkoutEnabled: boolean) => {
     />,
   );
 };
+
+describe('PricingSection', () => {
+  it('opens on the yearly plan, with what it saves and its price for each month', () => {
+    config.checkoutEnabled = true;
+    const html = renderToStaticMarkup(
+      <PricingSection
+        basePrices={{ month: '£25', year: '£250', yearlySaving: '2 months free', yearByMonth: '£20.83' }}
+        proLink={true}
+      />,
+    ).replaceAll('<!-- -->', '');
+
+    expect(html).toContain('href="/checkout/pri_01year"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Yearly, 2 months free</);
+    expect(html).toContain('>£250<');
+    expect(html).toContain('About £20.83 a month, paid once a year.');
+    expect(html).not.toContain('>£25<');
+  });
+});
 
 describe('PriceCards', () => {
   it('sells Pro at the chosen price once checkout is on', () => {

@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" lastUpdated="2026-12-24">
+    <LegalPage title="Terms of Service" lastUpdated="2027-01-01">
       <p>
         These Terms of Service (&quot;Terms&quot;) govern your access to and use of the Tenantry website, the Tenantry
         Pro software, the package feed, and related services (collectively, the &quot;Services&quot;) provided by{' '}
@@ -42,7 +42,7 @@ export default function TermsPage() {
         package feed serves every release of Tenantry Pro. Your subscription stays active for up to 30 days after a
         renewal payment first fails, while Paddle tries to collect it. After your subscription ends, the package feed
         serves only the vested releases (EULA, section 2), and none if no release is vested. You are also issued a
-        licence key, which does not expire and stays the same after your subscription ends. The key does not decide
+        licence key, which does not expire and which you keep after your subscription ends. The key does not decide
         which releases you may use; the <a href="/legal/eula">EULA</a> does.
       </p>
 

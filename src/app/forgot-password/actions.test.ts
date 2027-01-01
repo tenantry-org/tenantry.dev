@@ -22,6 +22,16 @@ describe('requestPasswordReset', () => {
     });
   });
 
+  it('says in the link that it finishes a sign-up, for the callback to count', async () => {
+    await requestPasswordReset('me@example.com', undefined, true);
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith(
+      'me@example.com',
+      expect.objectContaining({
+        redirectTo: 'https://sandbox.example.com/auth/callback?next=/reset-password&signup=1',
+      }),
+    );
+  });
+
   it('says when the check for scripts did not pass', async () => {
     auth.resetPasswordForEmail.mockResolvedValue({ data: null, error: { code: 'captcha_failed', message: 'x' } });
     expect(await requestPasswordReset('me@example.com')).toEqual({ error: expect.stringContaining('did not pass') });

@@ -23,6 +23,10 @@ export function fakeBillingDeps() {
     sendEmail: vi.fn<BillingDeps['sendEmail']>(async () => true),
     alertOperator: vi.fn<BillingDeps['alertOperator']>(async () => undefined),
     cancelSubscriptionNow: vi.fn<BillingDeps['cancelSubscriptionNow']>(async () => true),
+    // Paddle cannot be asked for a customer unless a test says otherwise.
+    getCustomer: vi.fn<BillingDeps['getCustomer']>(async (customerId) => {
+      throw new Error(`Paddle has no customer ${customerId}`);
+    }),
     // Paddle holds each subscription as it is recorded unless a test says otherwise.
     getSubscription: vi.fn<BillingDeps['getSubscription']>(async (subscriptionId) => recorded(subscriptionId)),
     // Paddle lists nothing unless a test says otherwise; tests never call Paddle.

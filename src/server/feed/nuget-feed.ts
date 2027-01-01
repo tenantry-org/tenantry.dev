@@ -2,6 +2,7 @@ import 'server-only';
 import { isIPv4, isIPv6 } from 'node:net';
 import { canRestore, currentAccess, mayUseRelease } from '@/server/billing/entitlement-policy';
 import type { FeedPackage } from '@/server/db/package-feed';
+import { vulnerabilitiesOf, vulnerabilityIndex, vulnerabilityPage } from '@/server/feed/advisories';
 import { type FeedDeps, defaultFeedDeps } from '@/server/feed/deps';
 import { feedTokenFrom, hashFeedToken, isFeedTokenShape } from '@/server/feed/feed-tokens';
 import { compareVersions } from '@/server/feed/version';
@@ -24,6 +25,8 @@ import { FEED_PATH } from '@/lib/install-snippets';
  *   registration/{id}/index.json                 RegistrationsBaseUrl: metadata, every version inlined in one page
  *   registration/{id}/{version}.json             a registration leaf
  *   query                                        SearchQueryService/3.5.0
+ *   vulnerabilities/index.json                   VulnerabilityInfo/6.7.0 (advisories.ts), which needs no credentials
+ *   vulnerabilities/advisories.json              its one page
  *   package                                      PackagePublish/2.0.0 (publish.ts), for the release workflow
  *
  * Every package resource needs a feed token as the basic-auth password; without a live one the answer is 401 with a
@@ -51,6 +54,14 @@ export async function handleFeedRequest(
 
   if (path.length === 0 || (path.length === 1 && resource === 'index.json')) return json(serviceIndex(base));
 
+  // The advisories are public, so this asks for no token: a customer whose subscription has ended hears of them too.
+  if (resource === 'vulnerabilities') {
+    if (rest.length !== 1) return notFound();
+    if (rest[0] === 'index.json') return json(vulnerabilityIndex(base, await deps.store.listAdvisories()));
+    if (rest[0] === 'advisories.json') return json(vulnerabilityPage(await deps.store.listAdvisories()));
+    return notFound();
+  }
+
   const token = feedTokenFrom(request);
   const found = token && isFeedTokenShape(token) ? await deps.store.findFeedCustomer(hashFeedToken(token)) : null;
   if (!found) return unauthorized(deps.siteUrl());
@@ -76,7 +87,7 @@ export async function handleFeedRequest(
   if (packages.length === 0) return notFound();
 
   if (resource === 'flat') return flat(base, packages, file, { request, tokenId: found.tokenId }, deps);
-  if (resource === 'registration') return registration(base, packages, file);
+  if (resource === 'registration') return registration(base, packages, file, deps);
 
   return notFound();
 }
@@ -91,8 +102,13 @@ export function serviceIndex(base: string) {
       resource(`${base}/flat/`, 'PackageBaseAddress/3.0.0', 'Package versions and content'),
       resource(`${base}/registration/`, 'RegistrationsBaseUrl', 'Package metadata'),
       resource(`${base}/registration/`, 'RegistrationsBaseUrl/3.6.0', 'Package metadata'),
+      // `dotnet package search` and the clients that share its code look for 3.0.0-beta only; 3.0.0-rc is what nuget.org
+      // lists beside it.
       resource(`${base}/query`, 'SearchQueryService', 'Search'),
+      resource(`${base}/query`, 'SearchQueryService/3.0.0-beta', 'Search'),
+      resource(`${base}/query`, 'SearchQueryService/3.0.0-rc', 'Search'),
       resource(`${base}/query`, 'SearchQueryService/3.5.0', 'Search'),
+      resource(`${base}/vulnerabilities/index.json`, 'VulnerabilityInfo/6.7.0', 'Security advisories'),
       resource(`${base}/package`, 'PackagePublish/2.0.0', 'Publishing, for the release workflow only'),
     ],
   };
@@ -139,20 +155,21 @@ async function flat(
   return notFound();
 }
 
-function registration(base: string, packages: FeedPackage[], file: string[]): Response {
+async function registration(base: string, packages: FeedPackage[], file: string[], deps: FeedDeps): Promise<Response> {
   const lowerId = packages[0].lowerId;
   const index = `${base}/registration/${lowerId}/index.json`;
 
   if (file.length === 1 && file[0] === 'index.json') {
     const lower = packages[0].version;
     const upper = packages[packages.length - 1].version;
+    const advisories = await deps.store.listAdvisories();
     return json({
       count: 1,
       items: [
         {
           '@id': `${index}#page/${lower}/${upper}`,
           count: packages.length,
-          items: packages.map((pkg) => registrationLeaf(base, pkg)),
+          items: packages.map((pkg) => registrationLeaf(base, pkg, vulnerabilitiesOf(pkg, advisories))),
           lower,
           upper,
           parent: index,
@@ -173,7 +190,7 @@ function registration(base: string, packages: FeedPackage[], file: string[]): Re
   });
 }
 
-function registrationLeaf(base: string, pkg: FeedPackage) {
+function registrationLeaf(base: string, pkg: FeedPackage, vulnerabilities: ReturnType<typeof vulnerabilitiesOf>) {
   const leaf = leafUrl(base, pkg);
 
   return {
@@ -187,6 +204,7 @@ function registrationLeaf(base: string, pkg: FeedPackage) {
       listed: true,
       published: pkg.publishedAt.toISOString(),
       packageContent: contentUrl(base, pkg),
+      ...(vulnerabilities.length > 0 ? { vulnerabilities } : {}),
       dependencyGroups: pkg.dependencyGroups.map((group) => ({
         ...(group.targetFramework ? { targetFramework: group.targetFramework } : {}),
         dependencies: group.dependencies.map((dependency) => ({

@@ -62,6 +62,7 @@ pull request. On master and staging its last job then [deploys](docs/deploying.m
 - [Architecture](docs/architecture.md): the server's layers, the database and its tests.
 - [Developing](docs/developing.md): the local Supabase stack, and why TypeScript is installed twice.
 - [Configuration](docs/configuration.md): environment variables, scheduled routes and the Content-Security-Policy.
+- [Customer data](docs/customer-data.md): answering a request for a copy of someone's data, or to erase it.
 - [Deploying](docs/deploying.md): what a push to master or staging does, and the secrets it needs.
 - [The package feed](docs/package-feed.md): the publishing contract, tokens, access and testing.
 - [Docs and blog](docs/content.md): how a release's docs reach the site, and how posts are written.
@@ -70,5 +71,6 @@ pull request. On master and staging its last job then [deploys](docs/deploying.m
 ## Licence
 
 The code is under the [Apache License 2.0](LICENSE). The Tenantry name and logo, the blog posts (`content/blog`) and the
-legal pages (`src/app/legal`) are not part of that licence and may not be reused. Portions derive from Paddle's starter
+legal pages (`src/app/legal`) are not part of that licence and may not be reused. Code examples in the blog posts are
+under [MIT-0](https://opensource.org/license/mit-0). Portions derive from Paddle's starter
 kit ([NOTICE](NOTICE)).

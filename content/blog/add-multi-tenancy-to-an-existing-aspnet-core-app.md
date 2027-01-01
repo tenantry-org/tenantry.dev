@@ -2,7 +2,7 @@
 title: Add multi-tenancy to an existing ASP.NET Core application
 description: Keep your organisations table as the tenant registry, resolve the tenant on each request, and isolate EF Core data with one call on the DbContext you already have.
 date: 2026-10-03
-updated: 2026-10-05
+updated: 2027-01-01
 author: Oliver McNally
 versions: Tenantry 0.7, .NET 10, EF Core 10 and PostgreSQL 16
 tags: [dotnet, aspnetcore, efcore, multitenancy]
@@ -143,6 +143,20 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 No table changes and no data moves: your next migration changes only the model snapshot. The setter can be private,
 because Tenantry sets `TenantId` on insert, and the compiler then finds the code that used to set `OrganisationId` by
 hand.
+
+A table with no such column, such as order lines that only name their order, needs one. The migration adds it with a
+default value, which every existing row then holds and no tenant has, so no organisation sees those rows until you assign
+them. Do that in the same migration, after the `AddColumn`:
+
+```csharp
+// Each line belongs to its order's organisation.
+migrationBuilder.Sql("""
+    UPDATE "OrderLines" SET "TenantId" =
+        (SELECT "OrganisationId" FROM "Orders" WHERE "Orders"."Id" = "OrderLines"."OrderId")
+    """);
+```
+
+Then count the rows that name no organisation, before you release: there should be none.
 
 ## 4. One call on the context
 

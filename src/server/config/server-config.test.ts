@@ -1,7 +1,8 @@
 import { generateKeyPairSync, KeyObject } from 'crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '@/lib/public-config';
-import { PRODUCTION_LICENCE_PUBLIC_KEY, PRODUCTION_SUPABASE_URL, validateServerConfig } from './server-config';
+import { PRODUCTION_LICENCE_PUBLIC_KEY } from '../../../scripts/production-environment.mjs';
+import { PRODUCTION_SUPABASE_URL, validateServerConfig } from './server-config';
 
 // Stand-ins for the two environments' licence keypairs: the "production" public key is passed to the
 // validator in place of the real embedded one, whose private half never leaves the production secret store.
@@ -71,12 +72,24 @@ describe('validateServerConfig', () => {
       email: { resendApiKey: 'resend', from: 'Tenantry <hello@tenantry.dev>', replyTo: 'support@tenantry.dev' },
       alertEmail: 'ops@tenantry.dev',
       cronSecret: 'cron',
+      heartbeats: { jobs: null, reconcile: null },
       feedPublishKeySha256: null,
       feedPublishActors: [],
     });
     expect(config.licenceSigningKey.export({ type: 'pkcs8', format: 'pem' })).toBe(productionKey.pem);
     expect([config, config.paddle, config.paddle.prices, config.email].every(Object.isFrozen)).toBe(true);
     expect(validateServerConfig(environment('sandbox'), productionKey.spki).paddle.environment).toBe('sandbox');
+  });
+
+  it('takes the heartbeat monitors, which are optional, and never prints an address', () => {
+    const url = 'https://beat.example/secret';
+
+    expect(
+      validateServerConfig(environment('sandbox', { HEARTBEAT_URL_JOBS: url }), productionKey.spki).heartbeats,
+    ).toEqual({ jobs: url, reconcile: null });
+    expect(problems(environment('sandbox', { HEARTBEAT_URL_RECONCILE: 'http://beat.example/secret' }))).toEqual([
+      'HEARTBEAT_URL_RECONCILE must be the https address the heartbeat monitor gives',
+    ]);
   });
 
   it('takes the hash of the feed publish key, which is optional', () => {

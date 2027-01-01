@@ -5,7 +5,7 @@ import {
   isTestCustomer,
   readCustomerState,
   readFeedTokens,
-  readLicenceKey,
+  readLicenceKeys,
   readSubscriptions,
   readVested,
 } from './customer-dashboard';
@@ -76,7 +76,7 @@ describe('a read that fails', () => {
     await expect(readCustomerState('ctm_1')).rejects.toEqual(failure);
     await expect(readVested('ctm_1')).rejects.toEqual(failure);
     await expect(readFeedTokens('ctm_1')).rejects.toEqual(failure);
-    await expect(readLicenceKey('ctm_1')).rejects.toEqual(failure);
+    await expect(readLicenceKeys('ctm_1')).rejects.toEqual(failure);
     await expect(readSubscriptions('ctm_1')).rejects.toEqual(failure);
   });
 });

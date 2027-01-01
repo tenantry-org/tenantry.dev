@@ -2,10 +2,48 @@ import { publishedSince } from '@/lib/docs-versions';
 
 // From Tenantry Pro's guides (tenant migrations, tenant lifecycle, Hangfire, audit logging), shortened to the outcome,
 // an example and a limitation; each sample uses the API of the Pro release the site shows.
-export const WORKFLOWS = [
+export interface Workflow {
+  title: string;
+  text: string;
+  caption: string;
+  code: string;
+  /** What running it prints, and the release it was run with. */
+  output?: { caption: string; text: string };
+  link: { label: string; href: string };
+}
+
+// A run of samples/Tenantry.Pro.Samples.DatabasePerTenantSqlServer, with four tenants and a table already in the third's
+// database, as logged on 1 January 2027: without the log categories, the lines listing each tenant's pending migration,
+// or the exception's stack trace.
+const MIGRATE_TENANTS = {
+  caption: 'migrate-tenants in Tenantry Pro 0.8, with one of four databases failing (shortened)',
+  text: `info: applying migrations for 4 tenant(s)
+info: AppDbContext migrated for tenant 'acme' in 675ms
+      (1 migration(s) applied)
+info: AppDbContext migrated for tenant 'globex' in 220ms
+      (1 migration(s) applied)
+fail: applying the migrations of AppDbContext failed for
+      tenant 'initech' (database 'myapp_initech')
+      SqlException: There is already an object named
+      'Orders' in the database.
+info: AppDbContext migrated for tenant 'umbrella' in 217ms
+      (1 migration(s) applied)
+warn: migration run complete: 3 of 4 database(s) or
+      schema(s) migrated, 1 failed
+
+$ echo $?
+1`,
+};
+
+export const WORKFLOWS: Workflow[] = [
   {
     title: 'Keep every tenant database migrated',
-    text: 'Run migrate-tenants as a deployment step to apply pending migrations to every tenant database or schema. It tries every one, unless --max-failures or a stop signal ends the run early, and exits non-zero unless every one migrated, which stops the release. Run one at a time: two runs from overlapping deployments race, and with EF Core 8 on MySQL a race inside a larger migration can leave it half applied.',
+    text: `Run migrate-tenants as a deployment step to apply pending migrations to every tenant database or schema. It tries every one, unless --max-failures or a stop signal ends the run early, and exits non-zero unless every one migrated, which stops the release. Run one at a time: two runs from overlapping deployments race${
+      // Pro 0.8.0 does not support EF Core 8.
+      publishedSince('pro', 'v0.8.0')
+        ? ''
+        : ', and with EF Core 8 on MySQL a race inside a larger migration can leave it half applied'
+    }.`,
     caption: 'Program.cs',
     code: `await using var app = builder.Build();
 
@@ -18,6 +56,7 @@ if (await app.RunTenantMigrationsIfRequestedAsync(args)
 app.UseTenantry();
 await app.RunAsync();
 return 0;`,
+    output: MIGRATE_TENANTS,
     link: { label: 'Tenant migrations', href: '/docs/pro/migration-orchestration' },
   },
   {

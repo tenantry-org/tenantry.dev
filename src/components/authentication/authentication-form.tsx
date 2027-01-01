@@ -8,13 +8,11 @@ interface Props {
   password: string;
   onEmailChange: (email: string) => void;
   onPasswordChange: (password: string) => void;
-  /** Whether this is a new password, as on sign-up: the field then takes at least 8 characters, as Supabase Auth requires. */
-  newPassword?: boolean;
   /** Whether the form shows a FormError, which then describes the fields. */
   hasError?: boolean;
 }
 
-export function AuthenticationForm({ email, onEmailChange, onPasswordChange, password, newPassword, hasError }: Props) {
+export function AuthenticationForm({ email, onEmailChange, onPasswordChange, password, hasError }: Props) {
   const describedBy = hasError ? FORM_ERROR_ID : undefined;
 
   return (
@@ -40,8 +38,7 @@ export function AuthenticationForm({ email, onEmailChange, onPasswordChange, pas
         <Input
           type="password"
           id="password"
-          autoComplete={newPassword ? 'new-password' : 'current-password'}
-          minLength={newPassword ? 8 : undefined}
+          autoComplete={'current-password'}
           required={true}
           aria-describedby={describedBy}
           value={password}

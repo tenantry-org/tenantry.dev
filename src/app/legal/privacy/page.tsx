@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="2026-12-24">
+    <LegalPage title="Privacy Policy" lastUpdated="2027-01-01">
       <p>
         This Privacy Policy explains how {LegalEntity.name} (&quot;Tenantry&quot;, &quot;we&quot;) collects, uses, and
         protects personal data when you use our website and Services.
@@ -20,12 +20,16 @@ export default function PrivacyPage() {
       <dl className={'flex flex-col gap-4 [&_dd]:mt-1 [&_dt]:font-semibold [&_dt]:text-foreground'}>
         <div>
           <dt>Account data</dt>
-          <dd>Your email address and authentication identifiers (via Supabase Auth).</dd>
+          <dd>
+            Your email address and authentication identifiers (via Supabase Auth). For each time you sign in: the time,
+            your IP address and your browser&apos;s user agent, kept with the session.
+          </dd>
         </div>
         <div>
           <dt>GitHub identity</dt>
           <dd>
-            When you sign in with GitHub, the identifiers GitHub passes to Supabase Auth, used only to sign you in.
+            When you sign in with GitHub, what GitHub passes to Supabase Auth: your account&apos;s number, username and
+            email address, and the name and picture address on your profile. We use them only to sign you in.
           </dd>
         </div>
         <div>
@@ -54,20 +58,38 @@ export default function PrivacyPage() {
           <dt>Usage and performance data</dt>
           <dd>
             Pages visited, referring site, country, browser, device type and page-load measurements, collected by Vercel
-            Web Analytics and Speed Insights without cookies and without identifying you (see section 4).
+            Web Analytics and Speed Insights without cookies and without identifying you (see section 4). They include
+            which of our links and buttons are used, such as the plan chosen, and whether a sign-up or a checkout was
+            completed, without your account, email address or anything else that says who you are.
           </dd>
         </div>
       </dl>
 
-      <h2>2. How we use data</h2>
+      <h2>2. How we use data, and our lawful basis</h2>
       <ul>
-        <li>To provide the Services: package-feed access and licence keys.</li>
-        <li>To manage subscriptions and respond to support requests.</li>
         <li>
-          To send service emails: when your access starts and when it ends, when a feed token is created on your
+          To provide the Services (your account, package-feed access and licence keys), to manage your subscription, and
+          to send service emails: when your access starts and when it ends, when a feed token is created on your
           account, and when releases become vested or your vested releases change. Paddle sends receipts and invoices.
+          We need this to perform our contract with you. Where your employer is the customer, we do it in our legitimate
+          interest in serving them.
         </li>
-        <li>To understand, in aggregate, how the website is used and how fast it is, so we can improve it.</li>
+        <li>
+          To answer support requests, in our legitimate interest in helping the people who use our software, or to
+          perform our contract with you.
+        </li>
+        <li>
+          To keep the Services secure: sign-in and download records, and the check that a form is used by a person. We
+          have a legitimate interest in preventing misuse of accounts, feed tokens and the website.
+        </li>
+        <li>
+          To keep records of payments and refunds, as tax and company law oblige us to, and in our legitimate interest
+          in establishing or defending legal claims.
+        </li>
+        <li>
+          To understand, in aggregate, how the website is used and how fast it is, in our legitimate interest in
+          improving it.
+        </li>
       </ul>
 
       <h2>3. Paddle and our processors</h2>
@@ -90,7 +112,8 @@ export default function PrivacyPage() {
         you ask for the price in your currency, and Paddle can then set its own cookies, to prevent fraud and complete
         the checkout. Our analytics set no cookies: Vercel Web Analytics counts visits using a hash of the request that
         is discarded within 24 hours and cannot be used to identify you, and Speed Insights records how quickly pages
-        load. Neither follows you across other websites.
+        load. Neither follows you across other websites. Any content blocker that blocks Vercel&apos;s analytics scripts
+        stops both, and the website works the same without them.
       </p>
 
       <h2>5. Data retention</h2>
@@ -103,8 +126,9 @@ export default function PrivacyPage() {
       <h2>6. Your rights</h2>
       <p>
         Depending on your jurisdiction you may have rights to access, correct, export, or delete your personal data, to
-        restrict or object to how we use it, and to complain to a data-protection authority (in the UK, the Information
-        Commissioner&apos;s Office). Contact us to exercise them.
+        restrict it, to object to any use we base on a legitimate interest (section 2), and to complain to a
+        data-protection authority (in the UK, the Information Commissioner&apos;s Office). Contact us to exercise them;
+        we answer within one month.
       </p>
 
       <h2>7. Contact</h2>

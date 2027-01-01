@@ -67,7 +67,7 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
               <code>{FEED_TOKEN_VARIABLE}</code> environment variable. If your solution has a nuget.config already, add
               these entries to it, and map any other source you use as well.
             </p>
-            <Snippet value={nugetConfig(siteUrl)} label={'Copy nuget.config'} />
+            <Snippet value={nugetConfig(siteUrl)} name={'nuget.config'} label={'Copy nuget.config'} />
           </Step>
 
           <Step title={'3. Set the feed token on your machine'}>
@@ -75,8 +75,8 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
               On macOS or Linux, in your shell profile. On Windows, in your user environment. Then restart your terminal
               and IDE.
             </p>
-            <Snippet value={feedTokenShell} label={'Copy'} />
-            <Snippet value={feedTokenPowerShell} label={'Copy'} />
+            <Snippet value={feedTokenShell} name={'Command for a Linux or macOS shell'} label={'Copy'} />
+            <Snippet value={feedTokenPowerShell} name={'Command for PowerShell'} label={'Copy'} />
           </Step>
 
           <Step title={'4. Add the packages'}>
@@ -90,7 +90,7 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
               </Link>{' '}
               shows it and how to store it.
             </p>
-            <Snippet value={addProPackages} label={'Copy'} />
+            <Snippet value={addProPackages} name={'Commands that add the packages'} label={'Copy'} />
           </Step>
 
           <Step title={'5. Restore from a lock file'}>
@@ -99,8 +99,8 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
               project. Commit those files. In CI and Docker builds, restore in locked mode, which fails instead of
               taking a different version or a package whose content has changed.
             </p>
-            <Snippet value={lockFileProperty} label={'Copy'} />
-            <Snippet value={lockedRestore} />
+            <Snippet value={lockFileProperty} name={'Project property'} label={'Copy'} />
+            <Snippet value={lockedRestore} name={'Restore command'} />
             {/* Pro 0.8's installation guide covers an unreachable feed in full, so from 0.8 the step links to it. */}
             {publishedSince('pro', 'v0.8.0') ? (
               <p className={'text-sm text-muted-foreground'}>
@@ -117,11 +117,9 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
                 the package feed, so it fails while the feed cannot be reached. With lock files, a restore downloads
                 nothing from the feed when every package they name is already in that folder. The folder is{' '}
                 <code>~/.nuget/packages</code> unless <code>NUGET_PACKAGES</code> names another; keep it between CI
-                runs. NuGet&apos;s vulnerability audit still reads the feed and warns NU1900 when it cannot, which fails
-                the restore when warnings are errors. The feed publishes no vulnerability data, so with the .NET 9 SDK
-                or later (NuGet 6.12), an <code>auditSources</code> list in nuget.config that names only nuget.org stops
-                the warning. The .NET 8 SDK ignores that list; there, add NU1900 to <code>WarningsNotAsErrors</code> in
-                the project or Directory.Build.props, which keeps the warning without failing the restore.
+                runs. NuGet&apos;s vulnerability audit still reads the feed, for Tenantry Pro&apos;s security
+                advisories, and warns NU1900 when it cannot, which fails the restore when warnings are errors. Add
+                NU1900 to <code>WarningsNotAsErrors</code> in Directory.Build.props, and it stays a warning.
               </p>
             )}
           </Step>
@@ -130,7 +128,7 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
             <p className={'text-sm text-muted-foreground'}>
               Store a feed token of its own and the licence key as secrets. In GitHub Actions:
             </p>
-            <Snippet value={ciWorkflow} label={'Copy workflow'} />
+            <Snippet value={ciWorkflow} name={'GitHub Actions workflow'} label={'Copy workflow'} />
             <p className={'text-sm text-muted-foreground'}>
               Other CI systems work the same way: <code>{FEED_TOKEN_VARIABLE}</code> for the restore, and{' '}
               <code>{LICENCE_ENV_VARIABLE}</code> for anything that starts the application.
@@ -143,15 +141,15 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
               with nuget.config, your Directory.Build.props and Directory.Packages.props if you have them, and the
               project and lock files before copying the rest of the source:
             </p>
-            <Snippet value={dockerRestore} label={'Copy'} />
+            <Snippet value={dockerRestore} name={'Dockerfile'} label={'Copy'} />
             <p className={'text-sm text-muted-foreground'}>
               Add a <code>.dockerignore</code> beside the Dockerfile that leaves out the bin and obj folders. Without
               it, <code>COPY . .</code> copies the obj folders of a local build over the ones the restore in the image
               wrote, and the publish fails with NETSDK1064, because they name packages on your machine:
             </p>
-            <Snippet value={dockerIgnore} label={'Copy'} />
+            <Snippet value={dockerIgnore} name={'.dockerignore'} label={'Copy'} />
             <p className={'text-sm text-muted-foreground'}>Then build the image:</p>
-            <Snippet value={dockerBuild} label={'Copy'} />
+            <Snippet value={dockerBuild} name={'Build command'} label={'Copy'} />
           </Step>
 
           <Step title={'Rotating feed tokens'}>
@@ -161,7 +159,7 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
                 one on the Access page. Your other tokens keep working.
               </li>
               <li>If a token may have leaked, revoke it straight away, then create another.</li>
-              <li>The licence key never needs rotating.</li>
+              <li>The licence key does not expire. Change it only if we email you a new one.</li>
             </ul>
           </Step>
 

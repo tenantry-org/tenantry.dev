@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function EulaPage() {
   return (
-    <LegalPage title="End User Licence Agreement (Tenantry Pro)" lastUpdated="2026-12-24">
+    <LegalPage title="End User Licence Agreement (Tenantry Pro)" lastUpdated="2027-01-01">
       <p>
         This End User Licence Agreement (&quot;EULA&quot;) is between you (or the entity you represent) and{' '}
         {LegalEntity.name}, {LegalEntity.registration}, whose registered office is at {LegalEntity.address}, the
@@ -164,11 +164,12 @@ export default function EulaPage() {
       <h2>6. Licence keys</h2>
       <p>
         Tenantry issues you a signed licence key, which the Software verifies offline when your application starts: it
-        does not start without a valid key. The key does not expire or change, so you configure it once, and you keep it
-        after your subscription ends. Ending your subscription, a refund or a chargeback does not revoke it. It
-        identifies you as a licensee. It does not decide which releases you may use: this EULA does. Your application
-        keeps starting with the key after your subscription ends, whether or not the release it uses is still licensed
-        to you (section 8).
+        does not start without a valid key. The key does not expire, and you keep it after your subscription ends.
+        Tenantry may issue you a replacement, for example when the key it signs them with must be replaced, and a
+        release published after that may need the replacement. Releases that accept your earlier key go on accepting it.
+        Ending your subscription, a refund or a chargeback does not revoke it. It identifies you as a licensee. It does
+        not decide which releases you may use: this EULA does. Your application keeps starting with the key after your
+        subscription ends, whether or not the release it uses is still licensed to you (section 8).
       </p>
 
       <h2>7. Ownership</h2>

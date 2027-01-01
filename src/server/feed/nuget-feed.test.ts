@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Payment, PaymentAdjustment } from '@/server/db/billing-store';
-import type { FeedCustomer, FeedPackage } from '@/server/db/package-feed';
+import type { Advisory, FeedCustomer, FeedPackage } from '@/server/db/package-feed';
 import { computeEntitlement } from '@/server/billing/entitlement-policy';
 import type { FeedDeps, FeedStore } from './deps';
 import { hashFeedToken } from './feed-tokens';
@@ -104,6 +104,7 @@ beforeEach(() => {
     listFeedPackages: vi.fn(async (lowerId?: string) =>
       PACKAGES.filter((pkg) => lowerId === undefined || pkg.lowerId === lowerId),
     ),
+    listAdvisories: vi.fn(async () => []),
     readPackageNuspec: vi.fn(async (lowerId: string, version: string) => `<package>${lowerId} ${version}</package>`),
     createFeedTokenRecord: vi.fn(),
     revokeFeedTokenRecord: vi.fn(),
@@ -165,7 +166,9 @@ describe('the service index', () => {
         expect.objectContaining({ '@id': `${BASE}/flat/`, '@type': 'PackageBaseAddress/3.0.0' }),
         expect.objectContaining({ '@id': `${BASE}/registration/`, '@type': 'RegistrationsBaseUrl/3.6.0' }),
         expect.objectContaining({ '@id': `${BASE}/registration/`, '@type': 'RegistrationsBaseUrl' }),
+        expect.objectContaining({ '@id': `${BASE}/query`, '@type': 'SearchQueryService/3.0.0-beta' }),
         expect.objectContaining({ '@id': `${BASE}/query`, '@type': 'SearchQueryService/3.5.0' }),
+        expect.objectContaining({ '@id': `${BASE}/vulnerabilities/index.json`, '@type': 'VulnerabilityInfo/6.7.0' }),
         expect.objectContaining({ '@id': `${BASE}/package`, '@type': 'PackagePublish/2.0.0' }),
       ]),
     );
@@ -390,6 +393,107 @@ describe('downloads', () => {
   it('answers 404 for a file name that does not match the package', async () => {
     expect((await get('flat/tenantry.pro/1.4.0/tenantry.pro.efcore.1.4.0.nupkg', 'active')).status).toBe(404);
   });
+});
+
+describe('vulnerability data', () => {
+  const advisory = (extra: Partial<Advisory> = {}): Advisory => ({
+    url: 'https://github.com/tenantry-org/tenantry-pro-docs/security/advisories/GHSA-1',
+    lowerId: 'tenantry.pro',
+    introducedIn: '1.4.0',
+    fixedIn: '1.4.3',
+    severity: 'high',
+    withdrawn: false,
+    updatedAt: new Date('2028-03-16T09:00:00Z'),
+    ...extra,
+  });
+
+  it('needs no token, so a customer whose subscription has ended hears of an advisory too', async () => {
+    store.listAdvisories.mockResolvedValue([advisory()]);
+
+    for (const customer of [undefined, 'unvested']) {
+      const index = await (await get('vulnerabilities/index.json', customer)).json();
+      expect(index).toEqual([
+        {
+          '@name': 'advisories',
+          '@id': `${BASE}/vulnerabilities/advisories.json`,
+          '@updated': '2028-03-16T09:00:00.000Z',
+          comment: expect.any(String),
+        },
+      ]);
+      expect(await (await get('vulnerabilities/advisories.json', customer)).json()).toEqual({
+        'tenantry.pro': [{ severity: 2, url: advisory().url, versions: '[1.4.0, 1.4.3)' }],
+      });
+    }
+    expect(store.findFeedCustomer).not.toHaveBeenCalled();
+  });
+
+  it('serves an empty object, which NuGet can read, while there is no advisory', async () => {
+    expect(await (await get('vulnerabilities/advisories.json')).json()).toEqual({});
+    const [page] = await (await get('vulnerabilities/index.json')).json();
+    expect(Date.parse(page['@updated'])).toBeLessThan(Date.parse('2027-02-01'));
+  });
+
+  it('gives the severities as numbers, and each package’s ranges latest first, then by address', async () => {
+    store.listAdvisories.mockResolvedValue([
+      advisory({ url: 'https://example.com/b', severity: 'low' }),
+      advisory({ url: 'https://example.com/a', severity: 'moderate' }),
+      advisory({ url: 'https://example.com/a', introducedIn: '1.6.0', fixedIn: '1.10.0', severity: 'critical' }),
+      advisory({ url: 'https://example.com/c', introducedIn: '1.4.1' }),
+      advisory({ url: 'https://example.com/a', lowerId: 'tenantry.pro.efcore' }),
+    ]);
+
+    expect(await (await get('vulnerabilities/advisories.json')).json()).toEqual({
+      'tenantry.pro': [
+        { severity: 3, url: 'https://example.com/a', versions: '[1.6.0, 1.10.0)' },
+        { severity: 2, url: 'https://example.com/c', versions: '[1.4.1, 1.4.3)' },
+        { severity: 1, url: 'https://example.com/a', versions: '[1.4.0, 1.4.3)' },
+        { severity: 0, url: 'https://example.com/b', versions: '[1.4.0, 1.4.3)' },
+      ],
+      'tenantry.pro.efcore': [{ severity: 2, url: 'https://example.com/a', versions: '[1.4.0, 1.4.3)' }],
+    });
+  });
+
+  it('leaves a withdrawn advisory out, and dates the page by its withdrawal, so a client fetches it again', async () => {
+    store.listAdvisories.mockResolvedValue([
+      advisory({ url: 'https://example.com/a', withdrawn: true, updatedAt: new Date('2028-04-01T00:00:00Z') }),
+      advisory(),
+    ]);
+
+    const [page] = await (await get('vulnerabilities/index.json')).json();
+    expect(page['@updated']).toBe('2028-04-01T00:00:00.000Z');
+    expect(await (await get('vulnerabilities/advisories.json')).json()).toEqual({
+      'tenantry.pro': [expect.objectContaining({ url: advisory().url })],
+    });
+  });
+
+  it('marks the affected versions in the registration, and not the fixed one or another package', async () => {
+    store.listAdvisories.mockResolvedValue([advisory(), advisory({ url: 'https://example.com/a', withdrawn: true })]);
+    const vulnerable = async (id: string) => {
+      const index = await (await get(`registration/${id}/index.json`, 'active')).json();
+      return Object.fromEntries(
+        index.items[0].items.map((leaf: { catalogEntry: { version: string; vulnerabilities?: unknown } }) => [
+          leaf.catalogEntry.version,
+          leaf.catalogEntry.vulnerabilities,
+        ]),
+      );
+    };
+
+    const affected = [{ advisoryUrl: advisory().url, severity: '2' }];
+    expect(await vulnerable('tenantry.pro')).toEqual({
+      '1.4.0': affected,
+      '1.4.1': affected,
+      '1.4.3': undefined,
+      '1.6.0': undefined,
+    });
+    expect(await vulnerable('tenantry.pro.efcore')).toEqual({ '1.4.0': undefined });
+  });
+
+  it.each(['vulnerabilities', 'vulnerabilities/other.json', 'vulnerabilities/index.json/more'])(
+    'answers 404 for %s',
+    async (path) => {
+      expect((await get(path)).status).toBe(404);
+    },
+  );
 });
 
 describe('registration', () => {

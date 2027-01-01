@@ -40,6 +40,7 @@ describe('CheckoutPage', () => {
     const html = await render();
 
     expect(html).not.toContain('Checkout for');
+    expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('You already have Tenantry Pro');
     expect(html).toContain('href="/dashboard/pro/billing"');
   });
@@ -65,7 +66,10 @@ describe('CheckoutPage', () => {
   it('opens the checkout with a signed-in buyer’s email', async () => {
     getCurrentUser.mockResolvedValue({ email: 'buyer@example.com' });
 
-    await expect(render()).resolves.toContain('Checkout for buyer@example.com');
+    const html = await render();
+
+    expect(html).toContain('Checkout for buyer@example.com');
+    expect(html.replaceAll('<!-- -->', '')).toMatch(/<h1[^>]*>Subscribe to Tenantry Pro</);
     expect(redirect).not.toHaveBeenCalled();
   });
 

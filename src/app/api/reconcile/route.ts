@@ -1,6 +1,8 @@
 import { reconcileEntitlements } from '@/server/billing/reconcile-entitlements';
 import { isCronRequest } from '@/server/config/cron-request';
-import { takeUndeliveredAlerts } from '@/server/integrations/email/alerts';
+import { serverConfig } from '@/server/config/server-config';
+import { resendUnsentEmails } from '@/server/integrations/email/unsent';
+import { sendHeartbeat } from '@/server/integrations/heartbeat';
 
 // Reconciliation endpoint, wired for Vercel Cron (see vercel.json). Vercel invokes scheduled jobs with
 // a GET request and an `Authorization: Bearer <CRON_SECRET>` header it injects automatically when the
@@ -18,10 +20,11 @@ async function handle(request: Request) {
     // The run starts no job once 45 seconds have passed since it began, so the one it is running has the rest of
     // maxDuration to finish. Jobs it does not reach run in later drains.
     const result = await reconcileEntitlements({ budgetMs: 45_000 });
-    const undeliveredAlerts = takeUndeliveredAlerts();
+    const unsentEmails = await resendUnsentEmails();
+    if (!unsentEmails) await sendHeartbeat(serverConfig().heartbeats.reconcile);
     return Response.json(
-      { status: undeliveredAlerts ? 'alerts not emailed' : 'ok', ...result, undeliveredAlerts },
-      { status: undeliveredAlerts ? 500 : 200 },
+      { status: unsentEmails ? 'emails not sent' : 'ok', ...result, unsentEmails },
+      { status: unsentEmails ? 500 : 200 },
     );
   } catch (error) {
     console.error('Reconcile failed:', error);

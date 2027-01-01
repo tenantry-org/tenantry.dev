@@ -224,6 +224,31 @@ export function latestBillingPeriods(
     }));
 }
 
+/**
+ * The largest share of a billing period that counts as nothing kept of it: a penny or two left by the rounding of a
+ * refund entered as amounts.
+ */
+export const NOTHING_KEPT = 0.002;
+
+/**
+ * Whether the customer's money for the latest billing period of the Pro subscription that ended last has all been
+ * returned (or been returned but for rounding). The licence then ends at once, with no wind-down (EULA, section 8).
+ */
+export function latestPaymentReturned(
+  input: Pick<EntitlementInput, 'subscriptions' | 'payments' | 'adjustments' | 'proProductId'>,
+): boolean {
+  const endedAt = (subscription: SubscriptionState) => subscription.endedAt?.getTime() ?? Infinity;
+  const last = input.subscriptions
+    .filter((subscription) => subscription.productId === input.proProductId)
+    .toSorted((a, b) => endedAt(b) - endedAt(a))[0];
+  if (!last) return false;
+
+  // Whether a price was offered has no bearing on whether its money was returned, so every payment's price counts.
+  const offerPriceIds = input.payments.map((payment) => payment.priceId);
+  const periods = latestBillingPeriods({ ...input, offerPriceIds }, last.subscriptionId);
+  return periods.length > 0 && periods.every((period) => period.keptShare <= NOTHING_KEPT);
+}
+
 /** Whether a vested-through date covers a release with this entitlement date (pro_releases.entitlement_at). */
 export function coversRelease(vestedThrough: Date | null, entitlementAt: Date): boolean {
   return vestedThrough !== null && entitlementAt.getTime() <= vestedThrough.getTime();

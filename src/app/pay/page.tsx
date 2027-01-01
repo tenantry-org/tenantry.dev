@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { SimpleHeader } from '@/components/shared/simple-header';
 import { PaymentLink } from '@/components/checkout/payment-link';
 
+export const metadata = { title: 'Payment | Tenantry' };
+
 /**
  * Paddle's default payment link (set in Paddle → Checkout → Checkout settings for each environment): where
  * Paddle sends customers to pay an invoice, recover a failed renewal or update their card.

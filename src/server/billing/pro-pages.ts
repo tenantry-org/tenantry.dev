@@ -7,7 +7,7 @@ import {
   getCustomerId,
   readCustomerState,
   readFeedTokens,
-  readLicenceKey,
+  readLicenceKeys,
   readSubscriptions,
   readVested,
   type StoredState,
@@ -76,14 +76,23 @@ export interface FeedTokenView {
   lastUsedAt: string | null;
 }
 
+/** One of the customer's licence keys, as the Access page shows it. */
+export interface LicenceKeyView {
+  key: string;
+  issuedAt: string;
+}
+
 /** Access (/dashboard/pro), for any customer: their entitlement, feed tokens and licence key. */
 export interface AccessView {
   noSubscription: false;
   entitlement: EntitlementView;
   /** Their feed tokens that are not revoked, newest first. */
   tokens: FeedTokenView[];
-  /** Their licence key, which does not expire and which they keep after a lapse; null until it is issued. */
-  licenceKey: string | null;
+  /**
+   * Their licence key, which does not expire and which they keep after a lapse; empty until it is issued. Newest first
+   * when there are more: an earlier one is for the versions that do not know the newest's signing key.
+   */
+  licenceKeys: LicenceKeyView[];
 }
 
 /** Install (/dashboard/pro/install), for a customer the package feed serves: restoring from it. */
@@ -156,10 +165,10 @@ export async function getAccessView(): Promise<AccessView | NoSubscriptionView> 
   const customerId = await getCustomerId();
   if (!customerId) return noSubscription(false);
 
-  const [entitlement, tokens, licenceKey] = await Promise.all([
+  const [entitlement, tokens, licenceKeys] = await Promise.all([
     readEntitlement(customerId),
     readFeedTokens(customerId),
-    readLicenceKey(customerId),
+    readLicenceKeys(customerId),
   ]);
 
   return {
@@ -172,7 +181,7 @@ export async function getAccessView(): Promise<AccessView | NoSubscriptionView> 
       createdAt: token.createdAt.toISOString(),
       lastUsedAt: iso(token.lastUsedAt),
     })),
-    licenceKey,
+    licenceKeys: licenceKeys.map(({ key, issuedAt }) => ({ key, issuedAt: issuedAt.toISOString() })),
   };
 }
 

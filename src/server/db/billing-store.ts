@@ -458,10 +458,13 @@ export async function listPaymentAdjustments(customerId: string): Promise<Paymen
   }));
 }
 
-/** A recorded adjustment, with what acting on it reads (`payment_adjustments`). */
+/**
+ * A recorded adjustment, with what acting on it reads (`payment_adjustments`). `amount` is what it returns before tax, 0
+ * for a correction of tax alone.
+ */
 export type AdjustmentToActOn = Pick<
   PaymentAdjustmentEvent,
-  'adjustmentId' | 'transactionId' | 'customerId' | 'subscriptionId' | 'action' | 'type' | 'status'
+  'adjustmentId' | 'transactionId' | 'customerId' | 'subscriptionId' | 'action' | 'type' | 'status' | 'amount'
 >;
 
 /**
@@ -472,7 +475,7 @@ export async function listAdjustmentsToActOn(customerId: string): Promise<Adjust
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
     .from('payment_adjustments')
-    .select('adjustment_id,transaction_id,customer_id,subscription_id,action,type,status')
+    .select('adjustment_id,transaction_id,customer_id,subscription_id,action,type,status,subtotal')
     .eq('customer_id', customerId)
     .is('consequences_applied_at', null)
     .order('last_event_at')
@@ -488,6 +491,7 @@ export async function listAdjustmentsToActOn(customerId: string): Promise<Adjust
     action: row.action,
     type: row.type,
     status: row.status,
+    amount: row.subtotal === null ? null : Number(row.subtotal),
   }));
 }
 

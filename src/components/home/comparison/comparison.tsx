@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { publishedSince } from '@/lib/docs-versions';
 
-// Finbuckle.MultiTenant checked on 24 December 2026 at 11.0.3, and at 10.1.4 where v10 is named; ABP in October 2026 at
-// 10.6.1 (the documents in SOURCES, their source and their packages); and Tenantry Core and Pro 0.8. Check them again
+// Finbuckle.MultiTenant checked on 24 December 2026 at 11.0.3, and at 10.1.4 where v10 is named; ABP on 1 January 2027 at
+// 11.0.2 (the documents in SOURCES, their source and their packages); and Tenantry Core and Pro 0.8. Check them again
 // when any of them releases a major version. A row whose Finbuckle or ABP cell the sources do not support is left out,
 // not filled in.
 const FINBUCKLE = 'https://github.com/Finbuckle/Finbuckle.MultiTenant/blob/v11.0.3';
@@ -33,10 +33,20 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
     label: 'Saving an entity with another tenant’s TenantId',
     cells: [
       'Whatever your SaveChanges override checks',
-      'Throws by default; TenantMismatchMode can ignore or overwrite it instead',
+      'Throws by default; TenantMismatchMode can ignore or overwrite it instead. Updates and deletes match the primary key alone, unless TenantId is part of it, so one of an entity that was not queried, with another tenant’s row’s id, changes that row',
       'Saved with that TenantId. ABP sets TenantId from the current tenant when the entity object is created, and does not check it on save; its docs say changing it moves the entity to that tenant, and advise setting it only in the entity’s constructor',
-      'Throws before anything is written. Updates and deletes also match the stored tenant in the database, so one aimed at another tenant’s row changes nothing and throws',
+      'Throws before anything is written. Every update and delete also matches the tenant stored in the row, so one aimed at another tenant’s row by its id changes nothing and throws',
     ],
+  },
+  {
+    label: 'Queries and saves with no current tenant',
+    cells: [
+      'Whatever your filter does with a null tenant',
+      'From v11, queries return nothing and saves throw; in v10, queries throw',
+      'Runs as the host: queries return the host’s rows, whose TenantId is null, and saves are not refused',
+      'Queries return nothing, and saves throw by default',
+    ],
+    fullOnly: true,
   },
   {
     label: 'Tenant key type',
@@ -54,7 +64,8 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
       'You write it',
       'No: v11 documents a pooled context for a shared database, and says not to use it when connection strings vary per tenant; v10 documents none',
       'Not documented',
-      'Yes: AddDbContextPerTenantDatabase with pooled: true, which checks before each connection and command that the tenant has not changed',
+      // The option replaced the argument in Core 0.8.0.
+      `Yes: AddDbContextPerTenantDatabase with ${publishedSince('core', 'v0.8.0') ? 'contexts.Pooled = true' : 'pooled: true'}, which checks before each connection and command that the tenant has not changed`,
     ],
     fullOnly: true,
   },
@@ -73,8 +84,8 @@ const ROWS: { label: string; cells: [ReactNode, ReactNode, ReactNode, ReactNode]
     cells: [
       'You write it',
       'No',
-      'ABP provides a base class for a handler you write that migrates a tenant’s database when the tenant is created; managing tenants’ connection strings from a UI needs the commercial SaaS module',
-      'Yes, in Pro',
+      'The layered application template’s DbMigrator migrates each tenant’s own database in turn, and stops at the first that fails; a handler you write can migrate one when its tenant is created. The commercial SaaS module adds managing tenants’ connection strings from a UI',
+      'Yes, in Pro: one that fails does not stop the others, several migrate at once, and the run reports each and sets the exit code',
     ],
   },
   {
@@ -160,6 +171,10 @@ const SOURCES: { project: string; links: { label: string; href: string }[] }[] =
     links: [
       { label: 'Multi-tenancy', href: 'https://abp.io/docs/latest/framework/architecture/multi-tenancy' },
       { label: 'EF Core', href: 'https://abp.io/docs/latest/framework/data/entity-framework-core' },
+      {
+        label: 'DbMigrator',
+        href: 'https://github.com/abpframework/abp/blob/11.0.2/templates/app/aspnet-core/src/MyCompanyName.MyProjectName.Domain/Data/MyProjectNameDbMigrationService.cs',
+      },
       { label: 'SaaS module', href: 'https://abp.io/docs/latest/modules/saas' },
       { label: 'Tenant Management module', href: 'https://abp.io/docs/latest/modules/tenant-management' },
       { label: 'Settings', href: 'https://abp.io/docs/latest/framework/infrastructure/settings' },

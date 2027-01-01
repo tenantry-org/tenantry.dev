@@ -176,4 +176,5 @@ Note. Mark each that every tenant shares with [SharedAcrossTenants] or, in OnMod
 and implement ITenantEntity<String> on each whose rows belong to a tenant.
 ```
 
-With `Warn`, it logged event 2006 once and went on. The default, `Allow`, checks nothing.
+With `Warn`, the default, it logged event 2006 once and went on. `Allow` reports only an unmarked type with a required
+foreign key to a tenant-owned one.

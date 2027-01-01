@@ -7,7 +7,7 @@ create extension if not exists pgtap with schema extensions;
 set local role postgres;
 set local search_path to public, extensions;
 
-select plan(31);
+select plan(36);
 
 insert into public.customers (customer_id, email) values
   ('ctm_active', 'active@example.com'), ('ctm_vested', 'vested@example.com'), ('ctm_new', 'new@example.com');
@@ -107,6 +107,26 @@ select throws_ok(
   $$insert into public.pro_packages (lower_id, version, package_id, storage_path, size, sha512, nuspec)
     values ('tenantry.pro.attack', '1.4.1', 'Tenantry.Pro.attack', 'attack/1.4.1/a.nupkg', 1, 'x', '<package/>')$$,
   '23505', null, 'a package keeps the casing it was first recorded with');
+
+-- An advisory names a package version the feed holds and the later release that fixes it. Any change dates it again, for
+-- a client that fetches the advisories only once the feed says they are newer.
+select throws_ok(
+  $$insert into public.pro_advisories (url, lower_id, introduced_in, fixed_in, severity)
+    values ('https://example.com/GHSA-1', 'tenantry.pro.attack', '1.4.0', '1.4.2', 'high')$$,
+  '23503', null, 'an advisory is not recorded before its fix is published');
+select throws_ok(
+  $$insert into public.pro_advisories (url, lower_id, introduced_in, fixed_in, severity)
+    values ('https://example.com/GHSA-1', 'tenantry.pro.atack', '1.4.0', '1.4.1', 'high')$$,
+  '23503', null, 'nor for a package the feed does not hold');
+select throws_ok(
+  $$insert into public.pro_advisories (url, lower_id, introduced_in, fixed_in, severity)
+    values ('https://example.com/GHSA-1', 'tenantry.pro.attack', '1.4.0', '1.4.0', 'high')$$,
+  '23514', null, 'nor with a fix no later than the first affected version');
+select lives_ok(
+  $$insert into public.pro_advisories (url, lower_id, introduced_in, fixed_in, severity, updated_at)
+    values ('https://example.com/GHSA-1', 'tenantry.pro.attack', '1.4.0', '1.4.1', 'high', '2026-01-01')$$,
+  'an advisory is recorded');
+select is((select updated_at from public.pro_advisories), now(), 'and dated now, whatever date it is given');
 
 select results_eq(
   $$select public from storage.buckets where id = 'pro-packages'$$, $$values (false)$$,

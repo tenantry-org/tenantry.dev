@@ -8,7 +8,12 @@ import {
   welcomeProEmail,
 } from '@/server/integrations/email/templates';
 import { errorMessage } from '@/lib/errors';
-import { computeEntitlement, type EntitlementInput, isEntitled } from '@/server/billing/entitlement-policy';
+import {
+  computeEntitlement,
+  type EntitlementInput,
+  isEntitled,
+  latestPaymentReturned,
+} from '@/server/billing/entitlement-policy';
 import { type BillingDeps, defaultBillingDeps, offeredPriceIds } from '@/server/billing/deps';
 
 /**
@@ -49,8 +54,8 @@ export interface CustomerSync {
  * Called after every Paddle event that recorded something for the customer (the worker runs one customer's jobs at a
  * time), and by reconcile. `set_customer_entitlement` makes concurrent calls see each change of access once.
  * Everything that can throw runs before the change is recorded, so a failure is retried as a whole; after that, each
- * side effect is attempted once and a failure is logged: reconcile retries licence issuance, and an email is not
- * resent.
+ * side effect is attempted once and a failure is logged: reconcile retries licence issuance, and an email that could
+ * not be sent is stored and sent by a later run (integrations/email/unsent.ts).
  */
 export async function syncCustomer(
   customerId: string,
@@ -94,7 +99,7 @@ export async function syncCustomer(
   if (!entitled) {
     if (!wasEntitled) return { change: 'unchanged', licence: null, entitlement };
 
-    await endAccess(customerId, email, entitlement, vestedThrough, deps);
+    await endAccess(customerId, email, entitlement, vestedThrough, latestPaymentReturned(input), deps);
     return { change: 'ended', licence: null, entitlement };
   }
 
@@ -135,7 +140,7 @@ export async function syncCustomer(
  *     recomputed from a later start (money returned from its first payment).
  * An annual term that ends before an operator grant does vests nothing new, so it sends nothing; paid time reaching 12
  * months does, since it moves on as it is served. The emails and alerts give the stored vested-through date (`stored`,
- * operator grants included). Anything taken away also alerts the operator. Never throws: a failed email is not resent.
+ * operator grants included). Anything taken away also alerts the operator. Never throws.
  */
 async function notifyGrantChanges(
   customerId: string,
@@ -244,7 +249,8 @@ async function alertLicenceDue(customerId: string, deps: BillingDeps) {
     `Issue a licence key for customer ${customerId}`,
     `Access started for Paddle customer ${customerId}, who has no licence key, and PROVISIONING_MODE is manual, so the ` +
       'site issues none. They can restore the packages, but their application will not start without the key. Issue it ' +
-      'by hand, or set PROVISIONING_MODE to auto: the next reconcile then issues every missing key.',
+      `by hand (scripts/issue-licence.mjs ${customerId}), or set PROVISIONING_MODE to auto: the next reconcile then ` +
+      'issues every missing key.',
   );
 }
 
@@ -283,6 +289,7 @@ async function endAccess(
   email: string | null,
   entitlement: Entitlement,
   vestedThrough: Date | null,
+  paymentReturned: boolean,
   deps: BillingDeps,
 ) {
   await forgetLicenceFailures(customerId, deps);
@@ -291,7 +298,9 @@ async function endAccess(
     // Paid time still being served after a cancel or pause with nothing returned starts the vesting, or moves a
     // vested-through date on, only if it reaches 12 paid months by its end (runsTo). Otherwise the email names no later
     // date: a date from an operator grant or an annual term stays where it is.
-    await deps.sendEmail(accessRevokedEmail(email, vestedThrough, entitlement.runsTo, deps.config.siteUrl));
+    await deps.sendEmail(
+      accessRevokedEmail(email, vestedThrough, entitlement.runsTo, paymentReturned, deps.config.siteUrl),
+    );
   } else {
     console.info(`Customer access: no email on file for customer ${customerId}; skipping the revocation email.`);
   }

@@ -97,7 +97,9 @@ and are left out here:
 builder.Services.AddTenantry<string>(tenant => tenant
     .UseStore<TenantStore>()
     .UseConnectionStrings(o => o.GetConnectionString = t => $"Host=db;Database=app_{t.TenantId};Username=app")
-    .AddDbContextPerTenantDatabase<AppDbContext>((_, options) => options.UseNpgsql(), pooled: true));
+    .AddDbContextPerTenantDatabase<AppDbContext>(
+        (_, options) => options.UseNpgsql(),
+        contexts => contexts.Pooled = true));
 ```
 
 Each context, or each lease of a pooled one, connects to the database of the tenant current when it is handed out.

@@ -64,7 +64,7 @@ beforeEach(() => {
         },
       ],
     },
-    licences: { single: { jwt: 'licence.key' } },
+    licences: { list: [{ jwt: 'licence.key', issued_at: '2026-10-01T09:00:00.000Z' }] },
   };
 });
 
@@ -247,7 +247,7 @@ describe('getAccessView', () => {
           lastUsedAt: null,
         },
       ],
-      licenceKey: 'licence.key',
+      licenceKeys: [{ key: 'licence.key', issuedAt: '2026-10-01T09:00:00.000Z' }],
     });
     expect(tablesRead()).toEqual(new Set(['active_subscriptions', 'vested_entitlements', 'feed_tokens', 'licences']));
   });
@@ -267,7 +267,7 @@ describe('getAccessView', () => {
     await expect(getAccessView()).resolves.toMatchObject({
       noSubscription: false,
       entitlement: { access: 'lapsed', canRestore: false },
-      licenceKey: 'licence.key',
+      licenceKeys: [{ key: 'licence.key', issuedAt: '2026-10-01T09:00:00.000Z' }],
       tokens: [expect.objectContaining({ name: 'CI' })],
     });
   });

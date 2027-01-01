@@ -6,6 +6,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import { Toaster } from '@/components/ui/toaster';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { SignUpCount } from '@/components/authentication/sign-up-count';
 import { VersionedSearchDialog } from '@/components/docs/versioned-search-dialog';
 import { SITE_ORIGIN } from '@/constants/site';
 
@@ -45,6 +46,7 @@ export default function RootLayout({
         {/* Cookieless page views and real-user Core Web Vitals; both report only when deployed on Vercel. */}
         <Analytics />
         <SpeedInsights />
+        <SignUpCount />
       </body>
     </html>
   );

@@ -20,7 +20,9 @@ const HOUR_MS = 60 * 60 * 1000;
  * Assumption 2: the transaction Paddle creates when a subscription changes from monthly to annual with
  * `prorated_immediately` (origin `subscription_update`) carries the new annual term as its `billing_period`, starting
  * at the change. Paddle's docs say the billing period resets to a year from the change; they do not show that
- * transaction's period. Every completed Pro transaction with a billing period is recorded whatever its origin, the
+ * transaction's period. The transaction lists both prices: the new one with a positive quantity, and the old one with a
+ * negative quantity for the credit on what is left of its period. The order is not documented, so the price paid is the
+ * one with a positive quantity, wherever it is (apply-paddle-event.ts: paidItem). Every completed Pro transaction with a billing period is recorded whatever its origin, the
  * annual term overlaps the month in progress, and overlapping periods count once (entitlement-policy.ts), so the
  * month in progress stays counted. A transaction is an annual term when its price bills yearly and its billing period
  * is a whole year (entitlement-policy.ts: annualTerms).
@@ -32,11 +34,13 @@ export function isAnnualTerm(billingInterval: string, billingFrequency: number):
 }
 
 /**
- * Assumption 3: Paddle's hosted customer portal (linked from the billing card) may let a customer pause, or change
- * between monthly and annual at once. Neither is confirmed either way. The rules cope with both: a pause keeps the
+ * Assumption 3 (settled by Paddle's docs): its hosted customer portal (linked from the billing card) cannot pause a
+ * subscription, and lets a customer change plan only between the products of a collection, so the account has none
+ * (tenantry-pro/OWNER-SETUP.md). The operator can do both in Paddle, and the rules cope with both: a pause keeps the
  * paid time already paid for (entitlement-policy.ts counts a payment kept in full for its whole period), and resuming
- * starts a new period; an immediate change from annual to monthly credits the unserved part of the annual term, and a
- * credit is money returned like a refund. The portal options should still be switched off.
+ * starts a new period. An immediate change from annual to monthly credits the unserved part of the annual term on its own
+ * transaction, with no adjustment, so nothing takes that term's vesting back. So that change is made only when the paid
+ * year ends, and the operator is alerted if one is made earlier (recordCompletedTransaction).
  */
 
 /** When a cancelled or paused subscription ended, from its Paddle status and timestamps; null while it runs. */
@@ -72,8 +76,7 @@ export const PAYMENT_RECOVERY_DAYS = 90;
  * the transaction's currency (Paddle sets an adjustment's currency to its transaction's) and its lowest unit (stated for
  * transactions; assumed for adjustments, whose reference does not say). The entitlement rules compare the two, so a
  * tax-only correction returns nothing. Not confirmed: that the subtotal of a chargeback_reverse or credit_reverse is the
- * amount it restores, and that a proration credit is in proportion to the time left in the term (a credit computed by
- * whole days leaves a few hours of the term counted or uncounted at an annual-to-monthly change).
+ * amount it restores.
  */
 export function adjustmentAmount(totals: { subtotal: string } | null | undefined): number | null {
   if (!totals) return null;

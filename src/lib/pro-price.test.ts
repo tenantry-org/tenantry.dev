@@ -16,9 +16,14 @@ describe('formatBasePrice', () => {
 describe('yearlySaving', () => {
   const gbp = (amount: string) => ({ amount, currencyCode: 'GBP' });
 
-  it('is what a year saves over twelve months, in whole percent, never rounded up', () => {
-    expect(yearlySaving(gbp('1500'), gbp('15000'))).toBe(16);
-    expect(yearlySaving(gbp('1000'), gbp('9000'))).toBe(25);
+  it('is the whole months a year saves over twelve', () => {
+    expect(yearlySaving(gbp('2500'), gbp('25000'))).toBe('2 months free');
+    expect(yearlySaving(gbp('1000'), gbp('11000'))).toBe('1 month free');
+  });
+
+  it('is a whole percentage, never rounded up, when it is not whole months', () => {
+    expect(yearlySaving(gbp('2500'), gbp('25500'))).toBe('save 15%');
+    expect(yearlySaving(gbp('1000'), gbp('11500'))).toBe('save 4%');
   });
 
   it('is null when a year costs no less, or in another currency', () => {

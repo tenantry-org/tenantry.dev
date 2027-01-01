@@ -21,3 +21,15 @@ the repository's environments `production`, limited to master, and `sandbox`, li
 Environments), so a workflow on another branch cannot read them; repository secrets work too, but every branch's
 workflows can. The job runs the Vercel CLI that `tools/vercel/package-lock.json` pins; Dependabot updates it. The migrations have no down migrations: before merging one that drops or rewrites data into master, take a
 dump (`supabase db dump --linked`) and check the project's backups.
+
+## Trying a migration on the sandbox
+
+Pushing a branch to staging applies its migrations to the sandbox's database, which then has a migration master lacks.
+Every later push to staging must have that migration's file too, or `supabase db push` stops the deploy with
+`Remote migration versions not found in local migrations directory`. So keep staging's branch until it is merged. If
+staging lost the file:
+
+1. Push the branch that has it to staging again, or merge it to master. Nothing else is needed.
+2. To drop the migration instead, undo what it changed by hand, in the sandbox's SQL editor, and only then mark it as not
+   applied: `supabase migration repair --status reverted <version>` with the sandbox linked. The repair alone leaves its
+   tables and columns in place, and the migration then fails when it is merged.

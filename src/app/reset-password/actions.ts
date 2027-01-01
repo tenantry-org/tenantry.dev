@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/server/db/current-user';
 import { createUserClient } from '@/server/db/user-client';
+import { sitePath } from '@/lib/site-path';
 
 export type NewPasswordResult = { error: string };
 
@@ -16,11 +17,12 @@ const MESSAGES: Record<string, string> = {
 };
 
 /**
- * Sets a new password for the signed-in customer, who arrives here from a reset link (which signed them in)
- * or from their account. Without a session there is no one to update, so they are sent to request a link. Auth out of
- * reach is reported as a failure to retry, not as an expired link.
+ * Sets the password of the signed-in customer, who arrives here from a reset link or the confirmation link of a new
+ * account (which signed them in), or from their account, and continues to `next` when it is a page on the site, or else
+ * the Pro page. Without a session there is no one to update, so they are sent to request a link. Auth out of reach is
+ * reported as a failure to retry, not as an expired link.
  */
-export async function setNewPassword(password: string): Promise<NewPasswordResult> {
+export async function setNewPassword(password: string, next?: string): Promise<NewPasswordResult> {
   let user: Awaited<ReturnType<typeof getCurrentUser>>;
   try {
     user = await getCurrentUser();
@@ -38,5 +40,5 @@ export async function setNewPassword(password: string): Promise<NewPasswordResul
   }
 
   revalidatePath('/', 'layout');
-  redirect('/dashboard/pro');
+  redirect(sitePath(next) ?? '/dashboard/pro');
 }

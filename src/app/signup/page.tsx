@@ -5,6 +5,8 @@ import { GhLoginButton } from '@/components/authentication/gh-login-button';
 import { SignupForm } from '@/components/authentication/sign-up-form';
 import { sitePath } from '@/lib/site-path';
 
+export const metadata = { title: 'Create an account | Tenantry' };
+
 interface Props {
   searchParams: Promise<{ next?: string }>;
 }

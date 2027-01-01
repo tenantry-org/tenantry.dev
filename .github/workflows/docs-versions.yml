@@ -90,7 +90,14 @@ jobs:
           git push origin HEAD:master
           check_master
           # The sandbox follows production (staging is master), so staging is reset to master. Commits that only staging
-          # has are dropped from it, and the warning lists them; they remain in the branch they were pushed from.
+          # has are dropped from it, and the warning lists them; they remain in the branch they were pushed from. Not
+          # when staging has a migration master lacks: the sandbox's database has it, and `supabase db push` refuses
+          # every later deploy whose files lack one the database has (docs/deploying.md).
+          untried="$(git diff --name-only --diff-filter=A HEAD "$staging" -- supabase/migrations)"
+          if [ -n "$untried" ]; then
+            echo "::warning::staging left as it is, so its docs are not updated: the sandbox's database has migrations master lacks:%0A${untried//$'\n'/%0A}"
+            exit 0
+          fi
           dropped="$(git log --format='%h %s' "HEAD..$staging")"
           git push --force-with-lease="staging:$staging" origin HEAD:staging
           check_branch staging

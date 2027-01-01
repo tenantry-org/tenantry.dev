@@ -25,6 +25,9 @@
 #   vested    lapsed, vested through 15 seconds before the run by an operator grant (scripts/rehearse.mjs): creates a
 #             token, restores 1.<n>.1 for 1.*; 1.<n+1>.0 is not found, even from a lock file
 #   unvested  created a token while subscribed, then lapsed with nothing vested: refused with 403, and refused a new token
+#   advisory  one recorded for 1.<n>.0 and its patch, fixed in 1.<n+1>.0: a restore of the patch warns with its severity and
+#             address, and `dotnet list package --vulnerable` lists it, with the feed as an audit source and without;
+#             the fixed version has no warning, nor has the patch before it is recorded or once it is withdrawn
 #   unknown   a well-formed token the feed does not know: refused with 401
 #
 # Needs dotnet, curl, jq, openssl, unzip, access to nuget.org (for NETStandard.Library) and a local Supabase stack with
@@ -132,7 +135,7 @@ echo "Starting the site on $site"
     CRON_SECRET=e2e \
     LICENCE_SIGNING_PRIVATE_KEY="$(cat "$work/licence.pem")" \
     FEED_PUBLISH_KEY_SHA256="$(sha256_hex "$publish_key")" \
-    npx next dev --port "$port" --hostname 127.0.0.1 >"$work/site.log" 2>&1
+    node_modules/.bin/next dev --port "$port" --hostname 127.0.0.1 >"$work/site.log" 2>&1
 ) &
 server_pid=$!
 
@@ -265,11 +268,16 @@ customer_of() { echo "ctm_e2e_${1}_$run_id"; }
 email_of() { echo "$(customer_of "$1")@example.com"; }
 
 # signup NAME ACCESS: a confirmed login, its customer and their recorded access.
-signup() {
-  curl -sS --fail-with-body -X POST "$FEED_E2E_SUPABASE_URL/auth/v1/admin/users" \
+admin_users() { # METHOD PATH BODY
+  curl -sS --fail-with-body -X "$1" "$FEED_E2E_SUPABASE_URL/auth/v1/admin/users$2" \
     -H "apikey: $FEED_E2E_SERVICE_ROLE_KEY" -H "Authorization: Bearer $FEED_E2E_SERVICE_ROLE_KEY" \
-    -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$(email_of "$1")\",\"password\":\"$password\",\"email_confirm\":true}" >/dev/null
+    -H 'Content-Type: application/json' -d "$3"
+}
+signup() {
+  local id
+  id="$(admin_users POST '' "{\"email\":\"$(email_of "$1")\",\"email_confirm\":true}" | jq -r .id)"
+  # After it is confirmed: confirming an address drops the password set before.
+  admin_users PUT "/$id" "{\"password\":\"$password\"}" >/dev/null
   rest customers "{\"customer_id\":\"$(customer_of "$1")\",\"email\":\"$(email_of "$1")\"}"
   rest active_subscriptions "{\"customer_id\":\"$(customer_of "$1")\",\"access_status\":\"$2\"}"
 }
@@ -404,6 +412,11 @@ if output="$(restore "$dir" --locked-mode)"; then
 else
   fail 'a locked-mode restore downloads it again, through the redirect' "$output"
 fi
+# The search NuGet's own clients use, such as Visual Studio's package manager.
+found="$(NUGET_HTTP_CACHE_PATH="$dir/http-cache" dotnet package search "$probe_id" --source TenantryPro --format json \
+  --configfile "$dir/nuget.config" 2>&1)" || true
+check 'an active customer finds the package with dotnet package search' \
+  '[[ "$(jq -r ".searchResult[].packages[].id" <<<"$found" 2>/dev/null)" == *"$probe_id"* ]]' "$found"
 active_token_id="$(rest_get feed_tokens "customer_id=eq.$(customer_of active)&name=eq.CI&select=id" | jq -r '.[0].id')"
 downloads="$(rest_get feed_downloads "token_id=eq.$active_token_id&version=eq.$v_next&select=lower_id")"
 check 'each download is recorded with its token and version' \
@@ -469,6 +482,43 @@ if output="$(restore "$dir" --locked-mode)"; then
 else
   pass "nor from another customer's lock file"
 fi
+
+# A security advisory: NuGet's audit warns about the affected version, and about it only. As an audit source, the feed
+# must have vulnerability data, if only an empty page; otherwise NuGet reads what its package sources have.
+dir="$(consumer vested '1.*')"
+audited="$(consumer vested '1.*' audited)"
+sed -i.bak "s#</configuration>#<auditSources><clear /><add key=\"TenantryPro\" value=\"$feed\" allowInsecureConnections=\"true\" /></auditSources></configuration>#" \
+  "$audited/nuget.config"
+# vulnerable DIR: what dotnet list package --vulnerable prints for the consumer.
+vulnerable() {
+  NUGET_HTTP_CACHE_PATH="$1/http-cache" NUGET_PACKAGES="$1/packages" \
+    dotnet list "$1/Consumer.csproj" package --vulnerable 2>&1 || true
+}
+output="$(restore "$audited" --force || true)"
+check 'with no advisory for it, the feed is an audit source with nothing to warn about' \
+  '[[ "$(probe "$audited" resolved)" == $v_patch && "$output" != *NU190* ]]' "$output"
+advisory="https://github.com/advisories/GHSA-e2e-$run_id"
+rest pro_advisories "{\"url\":\"$advisory\",\"lower_id\":\"$probe_lower\",\"introduced_in\":\"$v_first\",
+  \"fixed_in\":\"$v_next\",\"severity\":\"high\"}"
+for consumer_dir in "$dir" "$audited"; do
+  source_of="$([[ "$consumer_dir" == "$audited" ]] && echo 'an audit source' || echo 'a package source')"
+  rm -rf "$consumer_dir/http-cache"
+  output="$(restore "$consumer_dir" --force || true)"
+  check "with the feed as $source_of, restoring $v_patch warns with the advisory's severity and address" \
+    '[[ "$output" == *"NU1903"*"$probe_id"*"$advisory"* ]]' "$output"
+  listed="$(vulnerable "$consumer_dir")"
+  check 'and dotnet list package --vulnerable lists it' '[[ "$listed" == *"$v_patch"*High*"$advisory"* ]]' "$listed"
+done
+active_dir="$(consumer active '1.*')"
+rm -rf "$active_dir/http-cache"
+output="$(restore "$active_dir" --force || true)"
+check "the fixed $v_next has no warning" \
+  '[[ "$(probe "$active_dir" resolved)" == $v_next && "$output" != *NU190* ]]' "$output"
+rest_patch pro_advisories "url=eq.$advisory" "{\"withdrawn_at\":\"$(iso_before 0)\"}"
+rm -rf "$dir/http-cache" # NuGet keeps the feed's answers for 30 minutes
+output="$(restore "$dir" --force || true)"
+check 'a withdrawn advisory warns no more' \
+  '[[ "$(probe "$dir" resolved)" == $v_patch && "$output" != *NU190* ]]' "$output"
 
 # Unvested and unknown: refused.
 dir="$(consumer unvested '1.*')"
