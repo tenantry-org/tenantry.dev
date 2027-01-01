@@ -146,3 +146,10 @@
     background: var(--accent);
   }
 }
+
+/* A long word, such as a package name or a method with its type argument, breaks on a phone instead of widening the
+   page. break-word, not anywhere, so a table's columns keep their width and the table scrolls. */
+.prose,
+article h1 {
+  overflow-wrap: break-word;
+}
