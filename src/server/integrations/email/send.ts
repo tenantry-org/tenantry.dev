@@ -1,58 +1,39 @@
 import 'server-only';
-import { type EmailConfig, serverConfig } from '@/server/config/server-config';
+import { randomUUID } from 'node:crypto';
+import { serverConfig } from '@/server/config/server-config';
+import { recordUnsentEmail } from '@/server/db/unsent-emails';
+import { alertOperator } from '@/server/integrations/email/alerts';
+import { deliver, type EmailMessage } from '@/server/integrations/email/resend';
+
+export type { EmailMessage } from '@/server/integrations/email/resend';
 
 /**
- * Minimal transactional email via Resend's REST API (no SDK dependency).
- *
- * Resilient by design: where email is not configured (allowed outside production) the send is logged and skipped
- * rather than throwing, so the webhook keeps working before email is wired up. Purchase *receipts* are sent by Paddle
- * (merchant of record); these are onboarding / lifecycle notices only.
+ * Emails a customer. Purchase receipts are Paddle's (the merchant of record); these are onboarding and lifecycle notices.
+ * Returns true if Resend accepted it. Otherwise it is stored, and sent by a later run (unsent.ts), or the operator is
+ * alerted when it cannot be. Never throws. Where email is not configured (allowed outside production), it is logged and
+ * skipped, so the webhook works before email is wired up.
  */
-export interface EmailMessage {
-  to: string;
-  subject: string;
-  html: string;
-}
-
-/**
- * The request Resend is sent. The sender is a no-reply address, so replies go to `EMAIL_REPLY_TO` (support)
- * when it is set; it is required in production (server-config.ts).
- */
-export function resendRequest(message: EmailMessage, email: EmailConfig) {
-  return {
-    from: email.from,
-    ...(email.replyTo ? { reply_to: email.replyTo } : {}),
-    to: message.to,
-    subject: message.subject,
-    html: message.html,
-  };
-}
-
-/** Sends an email. Returns true if dispatched, false if skipped/failed (never throws). */
-export async function sendEmail(message: EmailMessage, email = serverConfig().email): Promise<boolean> {
-  if (!email) {
+export async function sendEmail(message: EmailMessage, config = serverConfig()): Promise<boolean> {
+  if (!config.email) {
     console.info(`Email skipped (RESEND_API_KEY not set): "${message.subject}" → ${message.to}`);
     return false;
   }
 
+  const key = randomUUID();
+  const delivery = await deliver(message, key, config.email);
+  if (delivery === 'sent') return true;
+
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${email.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(resendRequest(message, email)),
-    });
-
-    if (!response.ok) {
-      console.error(`Email send failed (${response.status}): ${await response.text()}`);
-      return false;
-    }
-
-    return true;
+    if (delivery === 'refused') throw new Error('Resend refused it as invalid');
+    await recordUnsentEmail({ kind: 'customer', ...message, key });
   } catch (error) {
-    console.error('Email send threw:', error);
-    return false;
+    console.error(`Email to ${message.to} not sent or stored:`, error);
+    await alertOperator(
+      'A customer email was not sent',
+      `"${message.subject}" to ${message.to} could not be sent, and will not be sent again: ${String(error)}. Send it by hand.`,
+      config,
+    );
   }
+
+  return false;
 }

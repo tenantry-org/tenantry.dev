@@ -3,8 +3,8 @@ import { GET } from './route';
 
 const reconcileEntitlements = vi.hoisted(() => vi.fn());
 vi.mock('@/server/billing/reconcile-entitlements', () => ({ reconcileEntitlements }));
-const resendAlerts = vi.hoisted(() => vi.fn());
-vi.mock('@/server/integrations/email/alerts', () => ({ resendAlerts }));
+const resendUnsentEmails = vi.hoisted(() => vi.fn());
+vi.mock('@/server/integrations/email/unsent', () => ({ resendUnsentEmails }));
 const sendHeartbeat = vi.hoisted(() => vi.fn());
 vi.mock('@/server/integrations/heartbeat', () => ({ sendHeartbeat }));
 vi.mock('@/server/config/server-config', () => ({
@@ -19,7 +19,7 @@ describe('GET /api/reconcile', () => {
     vi.resetAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     reconcileEntitlements.mockResolvedValue({ enqueued: 3 });
-    resendAlerts.mockResolvedValue(0);
+    resendUnsentEmails.mockResolvedValue(0);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -32,10 +32,10 @@ describe('GET /api/reconcile', () => {
     expect((await run()).status).toBe(200);
     expect(sendHeartbeat).toHaveBeenCalledExactlyOnceWith('https://beat.example/reconcile');
 
-    resendAlerts.mockResolvedValue(1);
+    resendUnsentEmails.mockResolvedValue(1);
     const unsent = await run();
     expect(unsent.status).toBe(500);
-    await expect(unsent.json()).resolves.toMatchObject({ enqueued: 3, undeliveredAlerts: 1 });
+    await expect(unsent.json()).resolves.toMatchObject({ enqueued: 3, unsentEmails: 1 });
 
     reconcileEntitlements.mockRejectedValue(new Error('database unreachable'));
     expect((await run()).status).toBe(500);

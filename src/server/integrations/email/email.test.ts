@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VESTED_RELEASES } from '@/constants/vesting';
 import { testServerConfig } from '@/test/server-config';
-import { alertOperator, resendAlerts } from './alerts';
-import { resendRequest, sendEmail } from './send';
+import { alertOperator } from './alerts';
+import { resendRequest } from './resend';
+import { sendEmail } from './send';
+import { resendUnsentEmails } from './unsent';
 import {
   accessRevokedEmail,
   feedTokenCreatedEmail,
@@ -14,27 +16,15 @@ import {
 const SITE = 'https://sandbox.example.com';
 const email = { resendApiKey: 're_test', from: 'Tenantry <noreply@tenantry.dev>', replyTo: 'support@tenantry.dev' };
 
-describe('sendEmail', () => {
-  afterEach(() => {
-    vi.restoreAllMocks(); // the console spy
+it('sends replies to EMAIL_REPLY_TO, from the configured no-reply sender', () => {
+  const message = { to: 'cust@example.com', subject: 's', html: '<p>x</p>' };
+
+  expect(resendRequest(message, email)).toEqual({
+    from: 'Tenantry <noreply@tenantry.dev>',
+    reply_to: 'support@tenantry.dev',
+    ...message,
   });
-
-  it('skips (returns false) without throwing when email is not configured', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
-
-    await expect(sendEmail({ to: 'a@b.com', subject: 's', html: '<p>x</p>' }, null)).resolves.toBe(false);
-  });
-
-  it('sends replies to EMAIL_REPLY_TO, from the configured no-reply sender', () => {
-    const message = { to: 'cust@example.com', subject: 's', html: '<p>x</p>' };
-
-    expect(resendRequest(message, email)).toEqual({
-      from: 'Tenantry <noreply@tenantry.dev>',
-      reply_to: 'support@tenantry.dev',
-      ...message,
-    });
-    expect(resendRequest(message, { ...email, replyTo: null })).not.toHaveProperty('reply_to');
-  });
+  expect(resendRequest(message, { ...email, replyTo: null })).not.toHaveProperty('reply_to');
 });
 
 describe('email templates', () => {
@@ -161,95 +151,149 @@ describe('email templates', () => {
   });
 });
 
-// The stored alerts (operator_alerts), as src/server/db/operator-alerts.ts keeps them.
-const stored = vi.hoisted(() => [] as { id: number; subject: string; detail: string; createdAt: Date }[]);
-const recordUnsentAlert = vi.hoisted(() =>
-  vi.fn(async (subject: string, detail: string) => {
-    stored.push({ id: stored.length + 1, subject, detail, createdAt: new Date('2027-01-01T00:00:00Z') });
+// The stored emails (unsent_emails), as src/server/db/unsent-emails.ts keeps them.
+type Stored = { id: number; kind: string; to: string; subject: string; html: string; key: string; createdAt: Date };
+const stored = vi.hoisted(() => [] as Stored[]);
+const recordUnsentEmail = vi.hoisted(() =>
+  vi.fn(async (message: Omit<Stored, 'id' | 'createdAt'>) => {
+    stored.push({ id: stored.length + 1, ...message, createdAt: new Date() });
   }),
 );
-vi.mock('@/server/db/operator-alerts', () => ({
-  recordUnsentAlert,
-  listUnsentAlerts: async (limit: number) => stored.slice(0, limit),
-  deleteUnsentAlert: async (id: number) => {
+vi.mock('@/server/db/unsent-emails', () => ({
+  recordUnsentEmail,
+  listUnsentEmails: async (limit: number) => stored.slice(0, limit),
+  deleteUnsentEmail: async (id: number) => {
     stored.splice(
-      stored.findIndex((alert) => alert.id === id),
+      stored.findIndex((row) => row.id === id),
       1,
     );
   },
 }));
 
-describe('alertOperator', () => {
-  const resend = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
-  const sent = () => resend.mock.calls.map(([, init]) => JSON.parse(init?.body as string));
+const resend = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
+const sent = () => resend.mock.calls.map(([, init]) => JSON.parse(init?.body as string));
+const keys = () => resend.mock.calls.map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
+const answerOnce = (status: number) => resend.mockResolvedValueOnce(new Response('no', { status }));
+const config = testServerConfig({ alertEmail: 'ops@example.com' });
+const notice = { to: 'cust@example.com', subject: 'Welcome', html: '<p>Hello</p>' };
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks(); // the console spy
-    resend.mockClear();
+beforeEach(() => {
+  stored.length = 0;
+  vi.stubGlobal('fetch', resend);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  resend.mockClear();
+  recordUnsentEmail.mockClear();
+});
+
+describe('sendEmail', () => {
+  it('skips (returns false) without throwing when email is not configured', async () => {
+    await expect(sendEmail(notice, testServerConfig({ email: null }))).resolves.toBe(false);
+    expect(resend).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
   });
 
-  function stubResend() {
-    vi.stubGlobal('fetch', resend);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  }
+  it('stores an email Resend does not accept, and sends it once on a later run, under the same key', async () => {
+    answerOnce(429);
+    await expect(sendEmail(notice, config)).resolves.toBe(false);
+    resend.mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'));
+    await expect(resendUnsentEmails(config)).resolves.toBe(1);
+    await expect(resendUnsentEmails(config)).resolves.toBe(0);
+    await expect(resendUnsentEmails(config)).resolves.toBe(0);
 
+    expect(sent()).toEqual(Array.from({ length: 3 }, () => expect.objectContaining(notice)));
+    expect(new Set(keys()).size).toBe(1);
+    expect(keys()[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('gives Resend 10 seconds to answer', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+    await sendEmail(notice, config);
+
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(resend.mock.calls[0][1]?.signal).toBe(timeout.mock.results[0].value);
+  });
+
+  it('alerts the operator, rather than trying again, when Resend finds the email invalid', async () => {
+    answerOnce(422);
+
+    await expect(sendEmail(notice, config)).resolves.toBe(false);
+
+    expect(stored).toEqual([]);
+    expect(sent().at(-1)).toMatchObject({
+      to: 'ops@example.com',
+      subject: '[Tenantry alert] A customer email was not sent',
+      html: expect.stringContaining('&#34;Welcome&#34; to cust@example.com'),
+    });
+  });
+
+  it('alerts the operator when it can neither send nor store the email', async () => {
+    answerOnce(500);
+    recordUnsentEmail.mockRejectedValueOnce(new Error('database unreachable'));
+
+    await expect(sendEmail(notice, config)).resolves.toBe(false);
+
+    expect(sent().at(-1)).toMatchObject({ subject: '[Tenantry alert] A customer email was not sent' });
+  });
+
+  it('is given up on after 24 hours, with an alert, as the notice is out of date by then', async () => {
+    answerOnce(500);
+    await sendEmail(notice, config);
+
+    await expect(resendUnsentEmails(config, new Date(Date.now() + 25 * 3_600_000))).resolves.toBe(0);
+
+    expect(stored).toEqual([]);
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]).toMatchObject({ to: 'ops@example.com', html: expect.stringContaining('for 24 hours') });
+  });
+});
+
+describe('alertOperator', () => {
   it('emails the operator at ALERT_EMAIL, with the detail escaped', async () => {
-    stubResend();
-
-    await alertOperator(
-      'GitHub grant failed for customer ctm_1',
-      'Adding <octocat> & co failed',
-      testServerConfig({ alertEmail: 'ops@example.com' }),
-    );
+    await alertOperator('GitHub grant failed for customer ctm_1', 'Adding <octocat> & co failed', config);
 
     expect(sent()).toEqual([
       expect.objectContaining({
         from: 'Tenantry <noreply@example.com>',
         to: 'ops@example.com',
         subject: '[Tenantry alert] GitHub grant failed for customer ctm_1',
-        html: '<p>Adding &#60;octocat&#62; &#38; co failed</p>',
+        html: expect.stringMatching(/^<p>Adding &#60;octocat&#62; &#38; co failed<\/p><p>Raised at \d{4}-/),
       }),
     ]);
   });
 
-  it('stores an alert it cannot email, and sends it on a later run, from any instance', async () => {
-    stubResend();
-    const config = testServerConfig({ alertEmail: 'ops@example.com' });
-
+  it('stores an alert it cannot email, and sends it on a later run, from any instance, however late', async () => {
     await alertOperator('Sent', 'detail', config);
-    await expect(resendAlerts(config)).resolves.toBe(0);
-    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
+    await expect(resendUnsentEmails(config)).resolves.toBe(0);
+    answerOnce(429);
     await alertOperator('Not sent', 'detail', config);
     await alertOperator('No provider', 'detail', testServerConfig({ alertEmail: 'ops@example.com', email: null }));
-    expect(stored.map((alert) => alert.subject)).toEqual(['Not sent']);
+    expect(stored.map((alert) => alert.subject)).toEqual(['[Tenantry alert] Not sent']);
 
-    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
-    await expect(resendAlerts(config)).resolves.toBe(1);
-    await expect(resendAlerts(config)).resolves.toBe(0);
+    answerOnce(429);
+    await expect(resendUnsentEmails(config)).resolves.toBe(1);
+    await expect(resendUnsentEmails(config, new Date(Date.now() + 72 * 3_600_000))).resolves.toBe(0);
 
     expect(stored).toEqual([]);
-    expect(sent().at(-1)).toMatchObject({
-      subject: '[Tenantry alert] Not sent',
-      html: expect.stringContaining('First sent at 2027-01-01T00:00:00.000Z'),
-    });
+    expect(sent().at(-1)).toMatchObject({ subject: '[Tenantry alert] Not sent' });
   });
 
   it('counts an alert it can neither email nor store, once', async () => {
-    stubResend();
-    const config = testServerConfig({ alertEmail: 'ops@example.com' });
-    resend.mockResolvedValueOnce(new Response('quota', { status: 429 }));
-    recordUnsentAlert.mockRejectedValueOnce(new Error('database unreachable'));
+    answerOnce(429);
+    recordUnsentEmail.mockRejectedValueOnce(new Error('database unreachable'));
 
     await alertOperator('Lost', 'detail', config);
 
-    await expect(resendAlerts(config)).resolves.toBe(1);
-    await expect(resendAlerts(config)).resolves.toBe(0);
+    await expect(resendUnsentEmails(config)).resolves.toBe(1);
+    await expect(resendUnsentEmails(config)).resolves.toBe(0);
   });
 
   it('only logs the alert when ALERT_EMAIL is not set', async () => {
-    stubResend();
-
     await alertOperator('Job evt_1 failed for good', 'detail', testServerConfig({ alertEmail: null }));
 
     expect(resend).not.toHaveBeenCalled();

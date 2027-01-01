@@ -1,7 +1,8 @@
 import { generateKeyPairSync, KeyObject } from 'crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '@/lib/public-config';
-import { PRODUCTION_LICENCE_PUBLIC_KEY, PRODUCTION_SUPABASE_URL, validateServerConfig } from './server-config';
+import { PRODUCTION_LICENCE_PUBLIC_KEY } from '../../../scripts/production-environment.mjs';
+import { PRODUCTION_SUPABASE_URL, validateServerConfig } from './server-config';
 
 // Stand-ins for the two environments' licence keypairs: the "production" public key is passed to the
 // validator in place of the real embedded one, whose private half never leaves the production secret store.

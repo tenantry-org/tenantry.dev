@@ -11,7 +11,7 @@ create extension if not exists pgtap with schema extensions;
 set local role postgres;
 set local search_path to public, extensions;
 
-select plan(55);
+select plan(60);
 
 -- Structure: holds for every table and function, not only the ones listed below.
 select is_empty(
@@ -60,6 +60,21 @@ select set_eq(
   $$select distinct tablename::text from pg_policies where schemaname = 'public'$$,
   'and reads only the tables that have an owner policy');
 
+-- A view runs as its owner, past row level security, unless it is a security_invoker one; a materialized view always does.
+select is_empty(
+  $$select c.relname from pg_class c
+    where c.relnamespace = 'public'::regnamespace
+      and (c.relkind = 'm' or c.relkind = 'v' and not coalesce(c.reloptions @> '{security_invoker=true}', false))
+      and (has_any_column_privilege('anon', c.oid, 'select') or has_any_column_privilege('authenticated', c.oid, 'select'))$$,
+  'no user can select from a view that row level security does not apply to');
+
+-- Storage: the packages are read by the service role only, through the feed.
+select is_empty(
+  $$select policyname from pg_policies where schemaname = 'storage' and tablename in ('objects', 'buckets')
+      and roles && array['anon', 'authenticated', 'public']::name[]$$,
+  'no storage policy applies to a user');
+select is_empty($$select id from storage.buckets where public$$, 'no storage bucket is public');
+
 -- Two confirmed buyers, each with a full set of rows.
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'alice@example.com', now(), 'authenticated', 'authenticated'),
@@ -85,9 +100,9 @@ insert into public.payments (
 insert into public.payment_adjustments (adjustment_id, transaction_id, customer_id, action, type, status, last_event_at)
 values ('adj_alice', 'txn_alice', 'ctm_alice', 'refund', 'partial', 'approved', now());
 insert into public.offered_prices (price_id) values ('pri_boundary_test');
-insert into public.vested_entitlements (customer_id, kind, started_at, vested_through, status, confirmed_at) values
-  ('ctm_alice', 'paid_time', '2026-01-01', '2027-01-01', 'confirmed', now()),
-  ('ctm_bob', 'paid_time', '2026-01-01', '2027-01-01', 'confirmed', now());
+insert into public.vested_entitlements (customer_id, kind, started_at, vested_through, status, confirmed_at, note) values
+  ('ctm_alice', 'operator', '2026-01-01', '2027-01-01', 'confirmed', now(), 'why the operator granted it'),
+  ('ctm_bob', 'paid_time', '2026-01-01', '2027-01-01', 'confirmed', now(), null);
 insert into public.pro_releases (version, major, minor, patch, published_at) values ('9999.0.0', 9999, 0, 0, now());
 insert into public.pro_packages (lower_id, version, package_id, storage_path, size, sha512, nuspec)
 values ('tenantry.pro', '9999.0.0', 'Tenantry.Pro', 'tenantry.pro/9999.0.0/tenantry.pro.9999.0.0.nupkg', 1, 'x', '<package/>');
@@ -121,7 +136,7 @@ select is_empty($$select 1 from public.licences where customer_id = 'ctm_bob'$$,
 -- The service-only tables are out of reach: no privilege, and no policy either (row level security).
 select throws_ok($$select 1 from public.customer_jobs$$, '42501', null, 'customer jobs cannot be read, not even her own');
 select throws_ok($$select 1 from public.licence_failures$$, '42501', null, 'nor licence failures');
-select throws_ok($$select 1 from public.operator_alerts$$, '42501', null, 'nor the operator''s alerts');
+select throws_ok($$select 1 from public.unsent_emails$$, '42501', null, 'nor unsent emails');
 select throws_ok($$select 1 from public.payment_adjustments$$, '42501', null, 'nor payment adjustments');
 select throws_ok($$select 1 from public.pro_releases$$, '42501', null, 'nor releases');
 select throws_ok($$select 1 from public.pro_packages$$, '42501', null, 'nor packages');
@@ -129,6 +144,9 @@ select throws_ok($$select 1 from public.feed_downloads$$, '42501', null,
   'download records cannot be read, not even her own');
 select results_eq($$select id is not null, name, prefix from public.feed_tokens$$, $$values (true, 'CI'::text, 'tpf_alic'::text)$$,
   'only her feed tokens');
+select results_eq($$select kind, vested_through::date from public.vested_entitlements$$,
+  $$values ('operator'::text, '2027-01-01'::date)$$, 'only her vested entitlement');
+select throws_ok($$select note from public.vested_entitlements$$, '42501', null, 'without the operator''s note on it');
 select throws_ok($$select token_hash from public.feed_tokens$$, '42501', null, 'without their hashes');
 select throws_ok($$select * from public.feed_tokens$$, '42501', null, 'not even by asking for every column');
 select throws_ok($$select public.create_feed_token('ctm_alice', 'mine', repeat('b', 64), 'tpf_')$$, '42501', null,

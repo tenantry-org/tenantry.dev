@@ -10,15 +10,7 @@ import {
   type PublicConfig,
   readPublicConfig,
 } from '@/lib/public-config';
-import { PRODUCTION_SUPABASE_URL } from '../../../scripts/production-environment.mjs';
-
-/**
- * Tenantry.Pro's embedded licence public key (SubjectPublicKeyInfo, base64). Production licences must be
- * signed with its private half. Every other environment must use a different keypair, so its licences
- * never validate in production.
- */
-export const PRODUCTION_LICENCE_PUBLIC_KEY =
-  'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdSVQSNqR05D60p4aCn6RzJnyGHMz0S2iwuT9Ekf6Z0/q92jpkcoCZRUKQjZ6Od7zCSazkaD5FXJz8YxAKKc/jA==';
+import { PRODUCTION_LICENCE_PUBLIC_KEY, PRODUCTION_SUPABASE_URL } from '../../../scripts/production-environment.mjs';
 
 /**
  * Production's Supabase project (scripts/production-environment.mjs). A sandbox server must not use it, so a sandbox

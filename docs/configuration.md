@@ -14,11 +14,12 @@ external scheduler or uptime monitor that can send a header, since Vercel's Hobb
 Pro, add it to `vercel.json`). The operator is alerted when an event has failed three times, and by the daily run when
 one has waited for more than an hour.
 
-An alert that cannot be emailed is stored (`operator_alerts`), and each run of either route sends the stored ones again.
-Both answer 500 while any is unsent, and otherwise, when they succeed, request the address of a heartbeat monitor
+An email that cannot be sent, a customer's or an alert to the operator, is stored (`unsent_emails`), and each run of either
+route sends the stored ones again. A customer's is given up on after 24 hours, and the operator is alerted instead. Both
+routes answer 500 while any is unsent, and otherwise, when they succeed, request the address of a heartbeat monitor
 (`HEARTBEAT_URL_JOBS`, `HEARTBEAT_URL_RECONCILE`). Set both in production, on a service that alerts by something other
 than the site's email: one that expects `/api/jobs` within 30 minutes and `/api/reconcile` within 26 hours. It tells the
-operator when the scheduler stops, the database cannot be reached, or alerts cannot be emailed. Vercel only logs a cron
+operator when the scheduler stops, the database cannot be reached, or emails cannot be sent. Vercel only logs a cron
 run that fails.
 
 Two things only the operator can do in Paddle:

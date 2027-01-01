@@ -137,20 +137,27 @@ export async function readFeedTokens(customerId: string): Promise<FeedTokenRow[]
   }));
 }
 
-/** The customer's licence key: the newest one. Keys are kept for good, so a former customer still has theirs. */
-export async function readLicenceKey(customerId: string): Promise<string | null> {
+/** One of the customer's licence keys. */
+export interface LicenceKey {
+  key: string;
+  issuedAt: Date;
+}
+
+/**
+ * The customer's licence keys, newest first. They are kept for good, so a former customer still has theirs. There is
+ * one, unless Tenantry Pro's signing key was replaced (scripts/issue-licence.mjs).
+ */
+export async function readLicenceKeys(customerId: string): Promise<LicenceKey[]> {
   const supabase = await createUserClient();
   const { data, error } = await supabase
     .from('licences')
-    .select('jwt')
+    .select('jwt,issued_at')
     .eq('customer_id', customerId)
-    .order('issued_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order('issued_at', { ascending: false });
 
   if (error) throw error;
 
-  return data?.jwt ?? null;
+  return (data ?? []).map((row) => ({ key: row.jwt, issuedAt: new Date(row.issued_at) }));
 }
 
 /** The customer's subscriptions, as Paddle last reported them. */

@@ -6,7 +6,7 @@ import { CheckoutContents } from '@/components/checkout/checkout-contents';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentSubscription } from '@/server/billing/pro-pages';
 import { getCurrentUser } from '@/server/db/current-user';
-import { isOfferPrice } from '@/constants/pro-offer';
+import { isOfferPrice, ProOffer } from '@/constants/pro-offer';
 import { publicConfig } from '@/lib/public-config';
 
 interface Props {
@@ -50,6 +50,7 @@ async function Checkout({ params }: Props) {
 
   return (
     <>
+      <h1 className={'mb-6 text-2xl font-bold tracking-tight'}>Subscribe to {ProOffer.name}</h1>
       {subscription === 'ending' && (
         <p className={'mb-6 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground'}>
           Your current subscription is set to end, and is paid for until then. A new one is charged from today; to keep

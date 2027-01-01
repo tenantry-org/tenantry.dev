@@ -58,7 +58,7 @@ export function FeedTokensCard({ tokens, canCreate, limit }: Readonly<Props>) {
   }
 
   return (
-    <Card className={'p-6'}>
+    <Card className={'min-w-0 p-6'}>
       <CardHeader className={'p-0'}>
         <CardTitle>Feed tokens</CardTitle>
       </CardHeader>

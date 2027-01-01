@@ -40,7 +40,8 @@ The same run reads what the site says about the newest release from the release 
 folders. The home, Pro and comparison pages take these from the file, and the version badge and the docs from `docs-versions.json`. When either file changes, the
 workflow commits both to master and staging and runs the test workflow on the commit on each, since its own pushes
 start none. That workflow's deploy job deploys the commit once its checks pass ([Deploying](deploying.md)). Staging is
-reset to master: commits that only staging has are dropped from it, and the run's warning lists them. A run that finds
+reset to master: commits that only staging has are dropped from it, and the run's warning lists them. When one of them
+adds a migration, staging is left alone instead, with a warning ([Deploying](deploying.md#trying-a-migration-on-the-sandbox)). A run that finds
 nothing new but sees its own commit at master's head runs the test workflow if it never ran on it, and fast-forwards
 staging to it. That run leaves staging alone, with a warning, when staging has commits master lacks. A release is live
 at the first run after its packages are published, plus the few minutes the checks and the build take. GitHub drops

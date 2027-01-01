@@ -18,7 +18,7 @@ const view = (overrides: Partial<AccessView> = {}): AccessView => ({
   noSubscription: false,
   entitlement: ENTITLEMENT.active,
   tokens: [token(1), token(2)],
-  licenceKey: 'licence.key',
+  licenceKeys: [{ key: 'licence.key', issuedAt: '2026-10-01T09:00:00.000Z' }],
   ...overrides,
 });
 
@@ -77,6 +77,30 @@ describe('AccessPanel', () => {
     expect(html).not.toContain('id="feed-token-name"');
     expect(html.match(/>Revoke</g)).toHaveLength(2);
     expect(html).toContain('licence.key');
+  });
+
+  it('shows every licence key a customer has, the newest first, and which versions need an earlier one', () => {
+    const one = render(view());
+    const two = render(
+      view({
+        licenceKeys: [
+          { key: 'second.key', issuedAt: '2027-05-03T00:00:00.000Z' },
+          { key: 'licence.key', issuedAt: '2026-10-01T09:00:00.000Z' },
+        ],
+      }),
+    );
+
+    expect(two.indexOf('second.key')).toBeLessThan(two.indexOf('licence.key'));
+    expect(two).toContain('Issued 1 October 2026');
+    expect(two).toContain('An older version may not know it');
+    expect(one).not.toContain('An older version may not know it');
+  });
+
+  it('lets the keyboard scroll the licence key and the command, and names them', () => {
+    const html = render(view());
+
+    expect(html).toMatch(/<code tabindex="0" role="region" aria-label="Licence key"[^>]*>licence\.key</);
+    expect(html).toMatch(/<code tabindex="0" role="region" aria-label="Command that stores the licence key"/);
   });
 
   it('shows a login with no billing account how to get Pro', () => {

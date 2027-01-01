@@ -54,8 +54,8 @@ export interface CustomerSync {
  * Called after every Paddle event that recorded something for the customer (the worker runs one customer's jobs at a
  * time), and by reconcile. `set_customer_entitlement` makes concurrent calls see each change of access once.
  * Everything that can throw runs before the change is recorded, so a failure is retried as a whole; after that, each
- * side effect is attempted once and a failure is logged: reconcile retries licence issuance, and an email is not
- * resent.
+ * side effect is attempted once and a failure is logged: reconcile retries licence issuance, and an email that could
+ * not be sent is stored and sent by a later run (integrations/email/unsent.ts).
  */
 export async function syncCustomer(
   customerId: string,
@@ -140,7 +140,7 @@ export async function syncCustomer(
  *     recomputed from a later start (money returned from its first payment).
  * An annual term that ends before an operator grant does vests nothing new, so it sends nothing; paid time reaching 12
  * months does, since it moves on as it is served. The emails and alerts give the stored vested-through date (`stored`,
- * operator grants included). Anything taken away also alerts the operator. Never throws: a failed email is not resent.
+ * operator grants included). Anything taken away also alerts the operator. Never throws.
  */
 async function notifyGrantChanges(
   customerId: string,
@@ -249,7 +249,8 @@ async function alertLicenceDue(customerId: string, deps: BillingDeps) {
     `Issue a licence key for customer ${customerId}`,
     `Access started for Paddle customer ${customerId}, who has no licence key, and PROVISIONING_MODE is manual, so the ` +
       'site issues none. They can restore the packages, but their application will not start without the key. Issue it ' +
-      'by hand, or set PROVISIONING_MODE to auto: the next reconcile then issues every missing key.',
+      `by hand (scripts/issue-licence.mjs ${customerId}), or set PROVISIONING_MODE to auto: the next reconcile then ` +
+      'issues every missing key.',
   );
 }
 
