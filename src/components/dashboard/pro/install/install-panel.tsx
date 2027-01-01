@@ -161,7 +161,7 @@ export function InstallPanel({ view, siteUrl }: Readonly<{ view: InstallView | N
                 one on the Access page. Your other tokens keep working.
               </li>
               <li>If a token may have leaked, revoke it straight away, then create another.</li>
-              <li>The licence key never needs rotating.</li>
+              <li>The licence key does not expire. Change it only if we email you a new one.</li>
             </ul>
           </Step>
 

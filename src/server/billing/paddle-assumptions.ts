@@ -34,13 +34,13 @@ export function isAnnualTerm(billingInterval: string, billingFrequency: number):
 }
 
 /**
- * Assumption 3: Paddle's hosted customer portal (linked from the billing card) may let a customer pause, or change
- * between monthly and annual at once. Neither is confirmed either way. The rules cope with both: a pause keeps the
+ * Assumption 3 (settled by Paddle's docs): its hosted customer portal (linked from the billing card) cannot pause a
+ * subscription, and lets a customer change plan only between the products of a collection, so the account has none
+ * (tenantry-pro/OWNER-SETUP.md). The operator can do both in Paddle, and the rules cope with both: a pause keeps the
  * paid time already paid for (entitlement-policy.ts counts a payment kept in full for its whole period), and resuming
  * starts a new period. An immediate change from annual to monthly credits the unserved part of the annual term on its own
  * transaction, with no adjustment, so nothing takes that term's vesting back. So that change is made only when the paid
- * year ends, and the operator is alerted if one is made earlier (recordCompletedTransaction). The portal options should
- * be switched off.
+ * year ends, and the operator is alerted if one is made earlier (recordCompletedTransaction).
  */
 
 /** When a cancelled or paused subscription ended, from its Paddle status and timestamps; null while it runs. */
