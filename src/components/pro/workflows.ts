@@ -7,7 +7,7 @@ export interface Workflow {
   text: string;
   caption: string;
   code: string;
-  /** What running it prints. */
+  /** What running it prints, and the release it was run with. */
   output?: { caption: string; text: string };
   link: { label: string; href: string };
 }
@@ -16,7 +16,7 @@ export interface Workflow {
 // database, as logged on 1 January 2027: without the log categories, the lines listing each tenant's pending migration,
 // or the exception's stack trace.
 const MIGRATE_TENANTS = {
-  caption: 'migrate-tenants, with one of four databases failing (shortened)',
+  caption: 'migrate-tenants in Tenantry Pro 0.8, with one of four databases failing (shortened)',
   text: `info: applying migrations for 4 tenant(s)
 info: AppDbContext migrated for tenant 'acme' in 675ms
       (1 migration(s) applied)
@@ -56,7 +56,7 @@ if (await app.RunTenantMigrationsIfRequestedAsync(args)
 app.UseTenantry();
 await app.RunAsync();
 return 0;`,
-    output: publishedSince('pro', 'v0.8.0') ? MIGRATE_TENANTS : undefined,
+    output: MIGRATE_TENANTS,
     link: { label: 'Tenant migrations', href: '/docs/pro/migration-orchestration' },
   },
   {
